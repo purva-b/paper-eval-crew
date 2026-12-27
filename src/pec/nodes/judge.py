@@ -37,6 +37,11 @@ REASONS = {
     "dataset_unreachable": "Scout could not reach the dataset ({detail}).",
     "prefetch_failed": "Prefetch failed: {detail}.",
     "reader_failed": "Reader failed: {detail}.",
+    "no_usable_text": "The paper's PDF has no usable text ({detail}); nothing was built.",
+    "daily_cap": "A provider's daily cap was reached ({detail}); the entry waits for the reset.",
+    "cap_reached": "The run's spend or token cap was reached ({detail}); the entry stopped.",
+    "ollama_down": "The model server did not answer ({detail}); the entry should be retried.",
+    "docker_down": "Docker did not answer ({detail}); the entry should be retried.",
     "no_template": "No template exists for category {detail}; nothing to build from.",
     "build_failed": "The Builder's eval did not pass the Tester after {detail}.",
     "reference_build_failed": "The reference could not be built into an image: {detail}.",
@@ -56,7 +61,7 @@ def decide_m9(*, benchmark: bool, failure: tuple[str, str] | None, verdict: dict
     def out(covered: bool, parity_status: str, code: str, step: str | None, **kw) -> dict:
         kw.setdefault("detail", ""); kw.setdefault("n", 0); kw.setdefault("kappa", None); kw.setdefault("k0", DEFAULT_K0)
         return {"covered": covered, "parity": parity_status, "reason_code": None if covered else code,
-                "failing_step": step, "reason": REASONS[code].format(**kw)}
+                "failing_step": step, "reason": REASONS[code].format(**kw), "detail": kw["detail"]}
 
     if failure:
         code, detail = failure

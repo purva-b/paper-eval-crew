@@ -22,7 +22,7 @@ from pec import dockerenv, parity
 from pec import register as R
 from pec.nodes import builder as B
 from pec.nodes import classify, judge, prefetch, reader, reference, reporter, scorecheck, scout, tester
-from pec.run import CachingLLM, RunCtx, atomic_json, sha
+from pec.run import CachingLLM, RunCtx, WaitingForApproval, atomic_json, classify_down, sha
 from pec.sandbox import Mount
 from pec.sbx import SandboxRunner
 
@@ -99,6 +99,9 @@ def build(ctx: RunCtx, saver):  # noqa: C901
         return json.loads((rd / name).read_text())
 
     def stop(code: str, detail: str = "") -> dict:
+        down = classify_down(detail) if code not in ("cap_reached", "daily_cap") else None  # service unreachable (spec 11.9)
+        if down:
+            code = down
         ctx.event("log", msg=f"stop: {code}", detail=detail[:300])
         return {"stop": f"{code}|{detail[:600]}"}
 
@@ -150,6 +153,8 @@ def build(ctx: RunCtx, saver):  # noqa: C901
         try:
             ctx.stage("reader", 1, sha((rd / "prefetch.json").read_bytes(), ctx.role("reader")), rd / "spec.json", fn)
         except Exception as e:
+            if "no text extracted" in str(e):  # scanned PDF: batch skips the entry (spec 11.9)
+                return stop("no_usable_text", str(e))
             return stop("reader_failed", f"{type(e).__name__}: {e}")
         return {}
 
@@ -193,6 +198,14 @@ def build(ctx: RunCtx, saver):  # noqa: C901
 
     def sample_ids() -> list[str]:
         return j("prefetch.json")["sample_ids"][:lim]
+
+    def guard_repos() -> list[str]:
+        e = j("entry.json")  # R6 tripwire: the Register entry's own source repo (benchmark mode) and its name
+        return [e["repo_url"]] if ctx.config.get("benchmark") and e.get("repo_url") else []
+
+    def guard_names() -> list[str]:
+        e = j("entry.json")
+        return [e["entry"], e.get("task_name", "")] if ctx.config.get("benchmark") else []
 
     def n_builder(s: State) -> dict:
         spec, plan, cat, att = j("spec.json"), j("plan.json"), category(s), s["attempt"]
@@ -258,7 +271,11 @@ def build(ctx: RunCtx, saver):  # noqa: C901
                 res = B.run_builder(spec=spec, plan=plan, dataset_info=info, llm=llm, workdir=wd, db=ctx.db,
                                     run_id=ctx.run_id, attempt=att, checkpoint_db=ck, thread_id=thread, category=cat,
                                     max_steps=25, tools=tools, prefill=prefill, resume=has_checkpoint(ck, thread), extra=extra,
-                                    feedback=s["feedback"] or None, verify_pending=runner.pending)
+                                    feedback=s["feedback"] or None, verify_pending=runner.pending,
+                                    forbidden_repos=guard_repos(), eval_names=guard_names(), unattended=bool(ctx.config.get("unattended")),
+                                    emit=lambda t, p: ctx.event(t, **p))
+                if res.get("interrupted"):  # a guard ask is pending: park the run (spec 6.3, 7.6)
+                    raise WaitingForApproval(res["interrupted"])
             except Exception as e:  # a model/provider error ends this round; the Tester still judges the files (spec 6.7)
                 res = {"final": f"builder round ended by {type(e).__name__}: {str(e)[:300]}", "steps": -1, "files": []}
                 ctx.event("log", msg="builder round error", error=res["final"])
@@ -433,11 +450,22 @@ def build(ctx: RunCtx, saver):  # noqa: C901
     def route(nxt: str):
         return lambda s: "judge" if s["stop"] else nxt
 
+    def hard(fn):
+        """After the node: a cap, a daily cap or a dead model server ends the entry (routes to the Judge)."""
+        def wrapped(s: State) -> dict:
+            out = fn(s)
+            if not s["stop"] and not out.get("stop"):
+                hs = ctx.hard_stop()
+                if hs:
+                    return {**out, **stop(*hs)}
+            return out
+        return wrapped
+
     g = StateGraph(State)
     for name, fn in (("scout", n_scout), ("prefetch", n_prefetch), ("reader", n_reader), ("classify", n_classify),
                      ("scorecheck", n_scorecheck), ("builder", n_builder), ("tester", n_tester), ("next_round", n_next_round),
                      ("exhausted", n_exhausted), ("reference", n_reference), ("judge", n_judge), ("reporter", n_reporter)):
-        g.add_node(name, fn)
+        g.add_node(name, hard(fn) if name in ("scout", "prefetch", "reader", "classify", "scorecheck", "builder", "tester", "reference") else fn)
     g.add_edge(START, "scout")
     for a, b in (("scout", "prefetch"), ("prefetch", "reader"), ("reader", "classify"), ("classify", "scorecheck"),
                  ("scorecheck", "builder"), ("builder", "tester")):

@@ -75,10 +75,10 @@ def test_loop_tools_guard_log_and_one_call_per_step(tmp_path):
     assert any(t.startswith("skipped: one tool call per step") for t in texts)
     assert any("PermissionError" in t and "workdir" in t for t in texts)
     assert any("NotImplementedError" in t for t in texts)
-    assert any("allowlist" in t for t in texts)
+    assert any(t.startswith("BLOCKED by guard") and "R2" in t for t in texts)  # W9: the real guard, not the allow-all stub
     rows = db.execute("SELECT tool_call_index, tool, decision FROM guard_log ORDER BY tool_call_index").fetchall()
     assert [r[0] for r in rows] == [0, 1, 2, 3, 4, 5]
-    assert {r[2] for r in rows} == {"allow"}
+    assert [r[2] for r in rows] == ["allow"] * 5 + ["block"]
 
 
 def test_guard_log_insert_is_idempotent(tmp_path):

@@ -35,4 +35,4 @@ shell_interpreters: [sh, bash, zsh, dash, ksh, fish]
 write_tools: [write_file, edit_file, append_file, create_file, apply_patch, delete_file, move_file, mkdir, copy_file]
 path_args: [path, file_path, filename, dest, destination, target_path, src, source, new_path]
 # R1: tools the agents are given. An unknown tool whose name looks like code execution is blocked.
-allowed_tools: [read_file, write_file, fetch, run_in_sandbox, read_pdf_page]
+allowed_tools: [read_file, write_file, edit_file, fetch, run_in_sandbox, read_pdf_page]

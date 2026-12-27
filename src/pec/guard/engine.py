@@ -113,6 +113,35 @@ class Guard:
                     return self._blocked(d2)
         return fn(**args)
 
+    def resolve(self, call: ToolCall, *, unattended: bool = False) -> tuple[Decision, dict]:
+        """Decide for a graph node (W9): returns (decision, args to run with). `decision.decision` is ALLOW
+        or BLOCK. An unanswered ask raises `AskPending` (the node turns it into `interrupt`); in unattended
+        mode an ask is answered `deny` at once (spec §11.9). The answer is always read from the `asks` row."""
+        d = self.check(call)
+        if d.decision != ASK:
+            return d, call.args
+        row = self._ask_row(d.ask_id)
+        if row is not None and row[0] == "pending":
+            if not unattended:
+                raise AskPending(d.ask_id)
+            self.answer(d.ask_id, "deny")
+            row = self._ask_row(d.ask_id)
+        _, answer, edited = row  # type: ignore[misc]
+        self._set_answer(call, answer)
+        if answer == "deny":
+            return Decision(BLOCK, d.rule_id, f"DENIED by the user or unattended policy: {d.reason}", d.url, d.ask_id), call.args
+        if answer == "edit":
+            args = json.loads(edited)
+            d2 = self.recheck(replace(call, args=args))  # edited arguments go through every rule again
+            if d2.decision != ALLOW:
+                self._set_answer(call, "edit-blocked")
+                return replace(d2, decision=BLOCK), call.args
+            return Decision(), args
+        return Decision(ALLOW, d.rule_id, d.reason, d.url, d.ask_id), call.args
+
+    def pending_asks(self) -> list[str]:
+        return [r[0] for r in self.db.execute("SELECT ask_id FROM asks WHERE run_id=? AND status='pending'", (self.run_id,))]
+
     def _set_answer(self, call: ToolCall, answer: str) -> None:
         self.db.execute("UPDATE guard_log SET user_answer=? WHERE run_id=? AND node=? AND attempt=? AND tool_call_index=?",
                         (answer, call.run_id, call.node, call.attempt, call.index))

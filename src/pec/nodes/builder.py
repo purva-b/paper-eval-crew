@@ -25,8 +25,10 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.errors import GraphRecursionError
 from langgraph.graph.message import add_messages
+from langgraph.types import Command, interrupt
 
 from pec.guard import guard as guard_mod
+from pec.guard.engine import AskPending, Guard
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 DOC_HOSTS = frozenset({
@@ -41,6 +43,7 @@ class BuilderState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
     step: int       # tool steps done so far; becomes the guard_log tool_call_index
     blocked: str    # non-empty when the guard refused the pending call
+    args: str       # JSON of the user's edited arguments for the pending call, '' = as the model wrote them
     nudges: int     # times the loop told the model it was not finished
 
 
@@ -202,7 +205,9 @@ def _repeat_count(messages: list[BaseMessage]) -> int:
 def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Connection, run_id: str,
                 attempt: int, checkpointer: Any, node_name: str = "builder",
                 unfinished: Callable[[], list[str]] = lambda: [],
-                verify_pending: Callable[[], str] = lambda: "", max_nudges: int = MAX_NUDGES):
+                verify_pending: Callable[[], str] = lambda: "", max_nudges: int = MAX_NUDGES,
+                guard: Guard | None = None, unattended: bool = False,
+                emit: Callable[[str, dict], None] | None = None):
     """`unfinished()` lists plan files the model has not changed yet; while it is non-empty a reply
     without a tool call is answered with a reminder (at most `max_nudges` times) instead of ending.
     `verify_pending()` returns a reminder while the model has not yet run the sandbox checks (W5)."""
@@ -240,12 +245,26 @@ def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Conne
         text += ' Answer with exactly one tool call, e.g. {"name": "read_file", "arguments": {"path": "..."}}.'
         return {"nudges": state["nudges"] + 1, "messages": [*msgs, HumanMessage(content=text)]}
 
-    def guard(state: BuilderState) -> dict[str, Any]:
+    def guard_node(state: BuilderState) -> dict[str, Any]:
         # No model call and no side effect before the log row (re-run safe, spec §6.3).
         call = state["messages"][-1].tool_calls[0]  # type: ignore[union-attr]
-        d = guard_mod.check(db, guard_mod.ToolCall(run_id, node_name, attempt, state["step"], node_name,
-                                                   call["name"], call["args"]))
-        return {"blocked": "" if d.decision == guard_mod.ALLOW else f"{d.rule_id}: {d.reason}"}
+        tc = guard_mod.ToolCall(run_id, node_name, attempt, state["step"], node_name, call["name"], call["args"])
+        if guard is None:  # day-3 stub (no rules); the run graph always passes a real Guard
+            d = guard_mod.check(db, tc)
+            return {"blocked": "" if d.decision == guard_mod.ALLOW else f"{d.rule_id}: {d.reason}", "args": ""}
+        try:
+            d, args = guard.resolve(tc, unattended=unattended)
+        except AskPending as p:
+            # spec §6.3/§7.6: the ask row exists (deterministic id). Pause; on resume this node re-runs from the
+            # top, finds the same ask and reads the answer from the row, never from the resume value.
+            if emit:
+                emit("ask", {"ask_id": p.ask_id, "status": "pending", "tool": call["name"]})
+            interrupt({"ask_id": p.ask_id})
+            d, args = guard.resolve(tc, unattended=unattended)  # raises AskPending again if resumed unanswered
+        if emit and d.decision != guard_mod.ALLOW:
+            emit("guard", {"rule": d.rule_id, "decision": d.decision, "tool": call["name"], "reason": d.reason[:200]})
+        return {"blocked": "" if d.decision == guard_mod.ALLOW else f"{d.rule_id}: {d.reason}",
+                "args": json.dumps(args) if args != call["args"] else ""}
 
     def tool(state: BuilderState) -> dict[str, Any]:
         calls = state["messages"][-1].tool_calls  # type: ignore[union-attr]
@@ -259,18 +278,18 @@ def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Conne
                 out = f"ERROR: unknown tool {c['name']}"
             else:
                 try:
-                    out = str(tools[c["name"]].invoke(c["args"]))
+                    out = str(tools[c["name"]].invoke(json.loads(state["args"]) if state.get("args") else c["args"]))
                 except Exception as e:  # tool errors go back to the model, they do not crash the run
                     out = f"ERROR {type(e).__name__}: {e}"
                 if out.startswith("ERROR") and _same_failed_call_before(state["messages"], c, out):
                     out += ("\nYou already made this exact call and got this exact error. Do NOT repeat it. "
                             "Make a different call (for example edit_file with a longer, exact snippet, or write_file).")
             replies.append(ToolMessage(content=out, tool_call_id=c["id"], name=c["name"]))
-        return {"messages": replies, "step": state["step"] + 1, "blocked": ""}
+        return {"messages": replies, "step": state["step"] + 1, "blocked": "", "args": ""}
 
     g = StateGraph(BuilderState)
     g.add_node("agent", agent)
-    g.add_node("guard", guard)
+    g.add_node("guard", guard_node)
     g.add_node("tool", tool)
     g.add_node("nudge", nudge)
     g.add_edge(START, "agent")
@@ -324,11 +343,16 @@ def run_builder(*, spec: dict[str, Any], plan: dict[str, Any], dataset_info: dic
                 prefill: Callable[[Path], None] | None = None,
                 tools: dict[str, StructuredTool] | None = None, resume: bool = False,
                 extra: dict[str, Any] | None = None, feedback: str | None = None,
-                verify_pending: Callable[[], str] = lambda: "") -> dict[str, Any]:
+                verify_pending: Callable[[], str] = lambda: "",
+                forbidden_repos: tuple[str, ...] = (), eval_names: tuple[str, ...] = (), unattended: bool = False,
+                emit: Callable[[str, dict], None] | None = None, guard: Guard | None = None) -> dict[str, Any]:
     """Run (or resume, `resume=True`) the Builder loop. Returns {"final": text, "steps": n, "files": [...]}.
     `feedback` starts a fix round on the files already in `workdir` (no template render).
     `extra` is added to the brief (sandbox commands, example row)."""
     workdir = Path(workdir)
+    # W9: the real guard (R1-R3, R5, R6) on every tool call; R6 gets the source repo and the eval's name
+    guard = guard or Guard.from_file(None, run_id=run_id, store=db, workdir=workdir,
+                                     forbidden_repos=forbidden_repos, eval_names=eval_names)
     cfg = {"configurable": {"thread_id": thread_id}, "recursion_limit": 3 * max_steps + 2}
     with SqliteSaver.from_conn_string(str(checkpoint_db)) as saver:
         base: dict[str, str] = {}
@@ -340,12 +364,13 @@ def run_builder(*, spec: dict[str, Any], plan: dict[str, Any], dataset_info: dic
 
         graph = build_graph(llm=llm, tools=tools or make_tools(workdir), db=db, run_id=run_id,
                             attempt=attempt, checkpointer=saver, unfinished=unfinished,
-                            verify_pending=verify_pending,
+                            verify_pending=verify_pending, guard=guard, unattended=unattended, emit=emit,
                             max_nudges=MAX_NUDGES + (3 if tools is not None else 0))
         stop = ""
         try:
             if resume:
-                out = graph.invoke(None, cfg)
+                paused = any(t.interrupts for t in graph.get_state(cfg).tasks)
+                out = graph.invoke(Command(resume="answered") if paused else None, cfg)
             else:
                 if feedback:
                     files = sorted(str(p.relative_to(workdir)) for p in workdir.rglob("*")
@@ -357,10 +382,12 @@ def run_builder(*, spec: dict[str, Any], plan: dict[str, Any], dataset_info: dic
                     prefill(workdir)  # deterministic template fields (dataset constants) from Prefetch, not model work
                 base.update({f: (workdir / f).read_text() for f in files})
                 out = graph.invoke({"messages": initial_messages(spec, plan, dataset_info, files, extra, feedback),
-                                    "step": 0, "blocked": "", "nudges": 0}, cfg)
+                                    "step": 0, "blocked": "", "args": "", "nudges": 0}, cfg)
         except GraphRecursionError:
             stop = "step limit reached"
             out = graph.get_state(cfg).values
+    if out.get("__interrupt__"):  # waiting for an approval; the caller stops and the run resumes after the answer
+        return {"final": "", "steps": -1, "files": [], "interrupted": out["__interrupt__"][0].value["ask_id"]}
     last = out["messages"][-1]
     return {"final": stop or str(last.content), "steps": out["step"],
             "files": sorted(str(p.relative_to(workdir)) for p in workdir.rglob("*") if p.is_file())}
