@@ -54,7 +54,7 @@ def stack():
     env = {**os.environ, "UPSTREAM_KEY": KEY}
     docker(
         "run", "-d", "--name", PROXY, "--network", EGRESS,
-        "-v", f"{HERE}/proxy.py:/app/proxy.py:ro",
+        "-v", f"{HERE}/../../src/pec/proxy/proxy.py:/app/proxy.py:ro",
         "-e", f"PEC_SECRET={SECRET}", "-e", f"UPSTREAM={base}", "-e", "UPSTREAM_KEY",
         "-e", f"ALLOWED_MODELS={model}",
         IMAGE, "python", "/app/proxy.py", env=env,

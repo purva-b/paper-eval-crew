@@ -49,7 +49,7 @@ def stack():
     linux_args = ["--add-host", "host.docker.internal:host-gateway"] if LINUX else []
     docker(
         "run", "-d", "--name", PROXY, "--network", EGRESS, *linux_args,
-        "-v", f"{HERE}/proxy.py:/app/proxy.py:ro",
+        "-v", f"{HERE}/../../src/pec/proxy/proxy.py:/app/proxy.py:ro",
         "-e", f"PEC_SECRET={SECRET}",
         "-e", "UPSTREAM=http://host.docker.internal:11434/v1",
         "-e", f"ALLOWED_MODELS={MODEL}",

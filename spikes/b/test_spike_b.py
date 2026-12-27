@@ -46,7 +46,7 @@ def stack():
     docker(
         "run", "-d", "--name", PROXY, "--network", EGRESS, *linux_args,
         "-p", f"127.0.0.1:{PUBLISHED_PORT}:8080",
-        "-v", f"{HERE / 'proxy.py'}:/app/proxy.py:ro",
+        "-v", f"{HERE.parent.parent / "src/pec/proxy/proxy.py"}:/app/proxy.py:ro",
         "-e", f"PEC_SECRET={SECRET}",
         "-e", f"UPSTREAM=http://host.docker.internal:{UPSTREAM_PORT}/v1",
         "-e", f"UPSTREAM_KEY={REAL_KEY}",
