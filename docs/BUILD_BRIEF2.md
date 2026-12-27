@@ -1,0 +1,25 @@
+# Build brief, wave 2: the whole project (spec days 5–10)
+
+Read first: `SPEC.md` (v10), `docs/BUILD_BRIEF.md` (shared facts still apply: Python 3.12, uv venvs, `DOCKER_CONFIG=$KIROCREW_SCRATCH/dockercfg`, Ollama at `~/.local/ollama`, no brew, no paid models, never ask the owner), and `docs/DAY2.md`, `docs/DAY3.md`, `docs/DAY4.md` for what exists.
+
+Frozen shared files: `src/pec/contracts.py`, `src/pec/store.py`, `src/pec/runapi.py`. Need more? Add your own module and say so in your doc. Add a new store table only through your own `CREATE TABLE IF NOT EXISTS` in your module.
+
+Ollama is shared: if `127.0.0.1:11434` already answers, do not start another server. Models present: `qwen2.5:0.5b`, `qwen2.5-coder:7b`. W6 may pull one vision model. Nobody else pulls models.
+
+Docker names: prefix every container, network and image with `pec-<worker>-` (for example `pec-w5-`), and clean them up.
+
+## Ownership
+
+| Worker | Builds | Owns |
+|---|---|---|
+| W4 Guard + budget | Guard rules R1–R3, R5, R6 (spec §7.3) with `shlex` parsing, edited-args re-check, deterministic asks (§7.6); proxy R4 caps with reserve-then-reconcile via a separate internal listener on the host (§7.5), 402 `cap_reached`, warn 80% / ask 100%, free entries cost 0, prices from a pinned `prices.json` (LiteLLM list), token fallback estimate; attack suite (§11.3) and M3/M8 harness | `src/pec/guard/`, `src/pec/budget.py`, `src/pec/internal_api.py`, `src/pec/proxy/` (budget parts; keep W3's grader substitution), `prices.json`, `free_models.yaml`, `tests/test_w4_*.py`, `docs/W4.md` |
+| W5 Pipeline | `pec.run.start_run` / `run_entry` implementing `runapi`; full LangGraph run graph Scout → Prefetch → Reader → Classify → Score check → Builder ↔ Tester (fix loop ≤ 3, category fallback ≤ 2) → Reference → Judge (templated reasons) → Reporter (`REPORT.md`, package zip, Register issue draft); connect Builder `run_in_sandbox` to W3's sandbox; stage contract and substages; cancel; orphan sweep; crash tests (M6); `pec run`, `pec status`, `pec resume`, `pec cancel`, `pec approve` in a new `src/pec/cli_run.py` registered from `cli.py`. **Target: openbookqa end to end in benchmark mode on local Ollama, with a true covered/not-covered result.** | `src/pec/run.py`, `src/pec/graph.py`, `src/pec/cli_run.py`, `src/pec/nodes/reporter.py`, edits to `src/pec/nodes/builder.py`, `src/pec/nodes/judge.py`, `src/pec/cli.py` (registration lines only), `tests/test_w5_*.py`, `docs/W5.md` |
+| W6 Templates | Category templates B (model-graded, `grader` role via proxy), C (Inspect `react` agent with tools that do not run code), D (image input), E (audio input), each in the real inspect-evals-template layout, plus category sandbox images `sandbox/B..E`; prove each template runs `inspect eval --limit 5` through the proxy on a free local model where one exists. D: you may pull one small vision model (for example `qwen2.5vl:3b` or `llava:7b`). E: if no free local audio model exists, build the template and mark the live run blocked, with the reason. | `src/pec/templates/B..E/`, `sandbox/B..E/`, `tests/test_w6_*.py`, `docs/W6.md` |
+| W7 Web app | FastAPI `src/pec/api.py` (spec §10: `/v1/session` bootstrap code in URL fragment, `X-PEC-Token`, Host check, no CORS, error shape, cursor paging, `Idempotency-Key`, SSE via `runapi.events_after` read with `fetch`, `Last-Event-ID`, cancel, resume, package, health); React + Vite UI in `web/`: New run (roles with free defaults and badges, budget, benchmark checkbox), Run (live timeline, guard panel, approval cards, spend), Results, Coverage (covered / 73 by category), Home, Models, Rules, Demo (static JSON replay). `pec serve` in `src/pec/cli_serve.py`. Code against `runapi` with its fakes; do not import `pec.run`. | `src/pec/api.py`, `src/pec/cli_serve.py`, `web/`, `tests/test_w7_*.py`, `docs/W7.md` |
+| W8 Batch | `pec batch <entries.yaml>` unattended (spec §11.9 table: cap stops entry, asks deny, daily-cap provider exhaustion until reset, Ollama/Docker down → halted, resume from `batch_entries`), wake lock `caffeinate -dimsu`, pause on battery and resume on power, `--max-hours`, `--between`, low priority; `pec report` → `MORNING_REPORT.md`; `pec check-register --reference` background pass; `pec batch --ci` workflow generator + `pec import`; `pec export` for Demo files; `pec doctor` (chip, RAM, Docker VM memory, disk, largest local model). Code against `runapi.run_entry` with `fake_run_entry` in tests. | `src/pec/batch.py`, `src/pec/laptop.py`, `src/pec/report.py`, `src/pec/doctor.py`, `src/pec/cli_batch.py`, `tests/test_w8_*.py`, `docs/W8.md` |
+
+`src/pec/cli.py` belongs to W1's code; W5, W7 and W8 each add one registration line for their sub-command module and nothing else. If two workers edit `cli.py`, keep the edits to separate lines.
+
+## Done when
+
+Your tests pass with `.venv/bin/python -m pytest tests -q -m "not network"`, plus any live checks you can run. Your doc lists what works, measured numbers, and what is not done and why. Commit on your branch. Do not push or merge.
