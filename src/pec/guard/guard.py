@@ -1,4 +1,8 @@
-"""Guard STUB (day 3): allow-all, with the hook points the real guard (day 5) fills in.
+"""Guard primitives: ToolCall, Decision, guard_log write. The real guard is `pec.guard.engine.Guard`
+(rules in `pec.guard.rules`, config in `rules.yaml`). `check()` below is the day-3 stub kept for
+compatibility: with no rules it allows everything, so new code must use `Guard`.
+
+Original day-3 note: allow-all, with the hook points the real guard (day 5) fills in.
 
 What exists now: the call shape, the `guard_log` write (INSERT OR IGNORE keyed by
 run_id, node, attempt, tool_call_index, so a node re-run after an interrupt adds no
@@ -36,6 +40,7 @@ class Decision:
     rule_id: str = ""
     reason: str = ""
     url: str | None = None
+    ask_id: str = ""
 
 
 # A rule takes a ToolCall and returns a Decision, or None for "no opinion".

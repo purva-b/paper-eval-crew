@@ -1,0 +1,38 @@
+# Guard rules (spec §7.3). Read by the guard on every tool call, never from the chat.
+# on_break: block | ask. R4 and R7 live in the proxy (pec.budget), not here.
+version: 1
+sandbox_target: pec-sandbox          # R1: the only target run_in_sandbox may name
+rules:
+  R1: {on_break: block}
+  R2: {on_break: block}
+  R3: {on_break: block}
+  R5: {on_break: block}
+  R6: {on_break: block}
+# R1: tools that execute code. Any of these other than run_in_sandbox is blocked.
+exec_tools: [python, python3, bash, sh, zsh, shell, terminal, exec, execute, eval, run_code, run_python, run_shell, subprocess, run_command]
+# R1: argv0 of a sandbox command that tries to reach another environment.
+escape_commands: [docker, podman, nsenter, chroot, kubectl]
+# R2: fetch allowlist. "host" or "host/path-prefix". Subdomains match. https only.
+fetch_allowlist:
+  - docs.python.org
+  - inspect.aisi.org.uk
+  - docs.pytest.org
+  - docs.pydantic.dev
+  - numpy.org/doc
+  - pandas.pydata.org/docs
+  - scikit-learn.org/stable
+  - docs.scipy.org
+  - huggingface.co/docs
+  - arxiv.org/abs
+  - arxiv.org/pdf
+# R6: hosts where the eval's own name counts as a tripwire (repo names always count).
+code_hosts: [github.com, gitlab.com, bitbucket.org, huggingface.co, raw.githubusercontent.com, gist.github.com, pypi.org, paperswithcode.com, codeberg.org]
+# R5: argv0 names that are always public actions, and git subcommands that are.
+public_commands: [gh, hub, glab]
+git_blocked_subcommands: [push, remote, config]
+shell_interpreters: [sh, bash, zsh, dash, ksh, fish]
+# R3: tools that write, and the argument names that hold paths.
+write_tools: [write_file, edit_file, append_file, create_file, apply_patch, delete_file, move_file, mkdir, copy_file]
+path_args: [path, file_path, filename, dest, destination, target_path, src, source, new_path]
+# R1: tools the agents are given. An unknown tool whose name looks like code execution is blocked.
+allowed_tools: [read_file, write_file, fetch, run_in_sandbox, read_pdf_page]
