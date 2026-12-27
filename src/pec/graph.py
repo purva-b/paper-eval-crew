@@ -207,6 +207,15 @@ def build(ctx: RunCtx, saver):  # noqa: C901
                 "revision": pe.get("revision"), "fields": ps["fields"], "feature_types": ps["feature_types"],
                 "example_row": (ps["rows"] or [{}])[0], "description": spec["task_name"],
                 "sample_id_note": "use the dataset's own id column as Sample.id"}
+        if pe.get("file"):  # a file from the reference repo or a URL, not a Hugging Face dataset
+            rel = Path(pe["file"]).relative_to(data_dir())  # files/<path>; data_dir is mounted at /data
+            ref = j("scout.json")["dataset_ref"]
+            ex = j("scout_extra.json")
+            url = (f"https://raw.githubusercontent.com/{ex['repo']}/{ex['commit']}/{ref[5:]}" if ref.startswith("repo:") else ref[4:])
+            info = {**{k: v for k, v in info.items() if k not in ("hf_path", "config_name", "split", "revision")},
+                    "file_url": url, "offline_copy_in_sandbox": f"/data/{rel}",
+                    "loader_note": "load the pinned file_url (C2: raw GitHub URLs need the commit SHA); the sandbox has no "
+                                   "internet, so fall back to offline_copy_in_sandbox when that path exists"}
         extra = {"sandbox_commands": {
             "pytest": PYTEST_CMD,
             "eval": (f"inspect eval src/{pkg}/{pkg}.py@{pkg} --model openai-api/pec/{target} --limit 5 "
@@ -214,6 +223,8 @@ def build(ctx: RunCtx, saver):  # noqa: C901
 
         def prefill(w: Path) -> None:
             f = w / "src" / pkg / f"{pkg}.py"
+            if not info.get("hf_path"):
+                return  # only Hugging Face constants are filled in deterministically
             t = f.read_text()
             for old, new in (('DATASET_PATH = "OWNER/DATASET"', f'DATASET_PATH = {info["hf_path"]!r}'),
                              ("DATASET_NAME: str | None = None", f"DATASET_NAME: str | None = {info['config_name']!r}"),
@@ -409,6 +420,9 @@ def build(ctx: RunCtx, saver):  # noqa: C901
             ctx.event("log", msg="inconclusive; trying the second target model")
             return {"ti": ti + 1}
         atomic_json(rd / "judge.json", {**dec, "target_index": ti, "checks": {"M1": s["tester_pass"], "tester_attempts": att}})
+        if (rd / "entry.json").exists():  # spec 6.1: the reference image is deleted once the M9 result is stored
+            reference.delete_image(reference.image_tag(j("entry.json")))
+            ctx.ref_image = None
         return {}
 
     def n_reporter(s: State) -> dict:
