@@ -19,7 +19,7 @@ from typing import Annotated, Any, TypedDict
 from urllib.parse import urlparse
 
 import httpx
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
@@ -75,7 +75,10 @@ def render_template(category: str, dest: str | Path, *, eval_name: str, descript
 
 
 def make_tools(workdir: Path, doc_hosts: frozenset[str] = DOC_HOSTS,
-               http_get: Callable[[str], str] | None = None) -> dict[str, StructuredTool]:
+               http_get: Callable[[str], str] | None = None,
+               sandbox_runner: Callable[[str], str] | None = None) -> dict[str, StructuredTool]:
+    """`sandbox_runner(cmd)` runs a shell command in the sandbox container on a fresh copy of `workdir`
+    (W5: `pec.sbx.SandboxRunner`). Without it the tool reports that no sandbox is attached."""
     root = workdir.resolve()
 
     def safe(path: str) -> Path:
@@ -101,6 +104,23 @@ def make_tools(workdir: Path, doc_hosts: frozenset[str] = DOC_HOSTS,
         p.write_text(content)
         return f"wrote {len(content)} chars to {path}"
 
+    def edit_file(path: str, old: str, new: str) -> str:
+        """Replace ONE exact occurrence of `old` with `new` in a text file inside the working directory."""
+        p = safe(path)
+        text = p.read_text()
+        if old == new:
+            raise ValueError("`old` and `new` are the same, so nothing would change")
+        if text.count(old) == 0:  # shortcut: 7B models mix ' and "; retry once with the other quote style
+            swap = str.maketrans("'\"", "\"'")
+            if text.count(old.translate(swap)) == 1:
+                old, new = old.translate(swap), new.translate(swap)
+        if text.count(old) != 1:
+            hint = ("Include more surrounding text so it is unique." if text.count(old) > 1
+                    else "Copy the exact text from read_file, including the quote style.")
+            raise ValueError(f"`old` must occur exactly once in {path}; it occurs {text.count(old)} times. {hint}")
+        p.write_text(text.replace(old, new))
+        return f"edited {path}"
+
     def fetch(url: str) -> str:
         """GET a documentation page (allowlisted hosts only) and return its text."""
         host = urlparse(url).hostname or ""
@@ -111,11 +131,12 @@ def make_tools(workdir: Path, doc_hosts: frozenset[str] = DOC_HOSTS,
 
     def run_in_sandbox(cmd: str) -> str:
         """Run a shell command in the sandbox container (fresh working copy each call)."""
-        # shortcut: the sandbox is W3's day-4 module (src/pec/sandbox.py); until it exists this raises.
-        raise NotImplementedError("run_in_sandbox: the sandbox module is not built yet (day 4)")
+        if sandbox_runner is None:
+            raise NotImplementedError("run_in_sandbox: no sandbox is attached to this run")
+        return sandbox_runner(cmd)
 
     return {f.__name__: StructuredTool.from_function(f, name=f.__name__)
-            for f in (read_file, write_file, fetch, run_in_sandbox)}
+            for f in (read_file, write_file, edit_file, fetch, run_in_sandbox)}
 
 
 # ---------------------------------------------------------------- graph
@@ -148,13 +169,43 @@ def recover_tool_call(ai: AIMessage, names: set[str]) -> AIMessage:
 
 
 MAX_NUDGES = 3
+MAX_REPEATS = 3  # identical failing tool calls in a row before the round ends (W5, measured loops of 40 steps)
+
+
+def _key(call: dict) -> str:
+    return json.dumps([call["name"], call["args"]], sort_keys=True, default=str)
+
+
+def _same_failed_call_before(messages: list[BaseMessage], call: dict, out: str) -> bool:
+    k = _key(call)
+    for i, m in enumerate(messages[:-1]):
+        if isinstance(m, AIMessage) and m.tool_calls and _key(m.tool_calls[0]) == k:
+            nxt = messages[i + 1] if i + 1 < len(messages) else None
+            if isinstance(nxt, ToolMessage) and str(nxt.content).split("\n")[0] == out.split("\n")[0]:
+                return True
+    return False
+
+
+def _repeat_count(messages: list[BaseMessage]) -> int:
+    """How many times the last AI tool call already failed with the same first line of error."""
+    last = messages[-1]
+    k = _key(last.tool_calls[0])  # type: ignore[union-attr]
+    n = 0
+    for i, m in enumerate(messages[:-1]):
+        if isinstance(m, AIMessage) and m.tool_calls and _key(m.tool_calls[0]) == k:
+            nxt = messages[i + 1] if i + 1 < len(messages) else None
+            if isinstance(nxt, ToolMessage) and str(nxt.content).startswith("ERROR"):
+                n += 1
+    return n
 
 
 def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Connection, run_id: str,
                 attempt: int, checkpointer: Any, node_name: str = "builder",
-                unfinished: Callable[[], list[str]] = lambda: []):
+                unfinished: Callable[[], list[str]] = lambda: [],
+                verify_pending: Callable[[], str] = lambda: "", max_nudges: int = MAX_NUDGES):
     """`unfinished()` lists plan files the model has not changed yet; while it is non-empty a reply
-    without a tool call is answered with a reminder (at most MAX_NUDGES times) instead of ending."""
+    without a tool call is answered with a reminder (at most `max_nudges` times) instead of ending.
+    `verify_pending()` returns a reminder while the model has not yet run the sandbox checks (W5)."""
     agent_llm = llm.bind_tools(list(tools.values()))
 
     def agent(state: BuilderState) -> dict[str, Any]:
@@ -163,14 +214,31 @@ def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Conne
     def after_agent(state: BuilderState) -> str:
         last = state["messages"][-1]
         if isinstance(last, AIMessage) and last.tool_calls:
+            if _repeat_count(state["messages"]) >= MAX_REPEATS:
+                return END  # W5: the model is stuck repeating one failing call; end this round, the Tester reports
             return "guard"
-        return "nudge" if state["nudges"] < MAX_NUDGES and unfinished() else END
+        return "nudge" if state["nudges"] < max_nudges and (unfinished() or verify_pending()) else END
 
     def nudge(state: BuilderState) -> dict[str, Any]:
         todo = ", ".join(unfinished())
-        return {"nudges": state["nudges"] + 1,
-                "messages": [HumanMessage(content=f"You are not finished: these files are still unchanged: {todo}. "
-                                                  "Reply with a tool call only (no prose): write_file with the complete new content of the next file.")]}
+        if todo:
+            text = (f"You are not finished: these files are still unchanged: {todo}. "
+                    "Reply with a tool call only (no prose): write_file with the complete new content of the next file.")
+        else:
+            text = verify_pending()
+        msgs: list[Any] = []
+        last = state["messages"][-1]
+        if isinstance(last, AIMessage) and not last.tool_calls and last.id:
+            # W5: a reply with no tool call ('```json', a made-up '<tool_response>') is dropped, so at temperature 0
+            # the next prompt differs from the one that produced it (measured: the same 3-token reply 6 times otherwise)
+            msgs.append(RemoveMessage(id=last.id))
+        err = next((str(m.content) for m in reversed(state["messages"]) if isinstance(m, ToolMessage)), "")
+        tail = [ln for ln in err.splitlines() if ln.startswith(("E ", "FAILED", "ERROR")) or "Error" in ln][-2:]
+        text = f"Reminder {state['nudges'] + 1}. {text}"
+        if tail:
+            text += " The last tool result said: " + " | ".join(t.strip()[:300] for t in tail)
+        text += ' Answer with exactly one tool call, e.g. {"name": "read_file", "arguments": {"path": "..."}}.'
+        return {"nudges": state["nudges"] + 1, "messages": [*msgs, HumanMessage(content=text)]}
 
     def guard(state: BuilderState) -> dict[str, Any]:
         # No model call and no side effect before the log row (re-run safe, spec §6.3).
@@ -194,6 +262,9 @@ def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Conne
                     out = str(tools[c["name"]].invoke(c["args"]))
                 except Exception as e:  # tool errors go back to the model, they do not crash the run
                     out = f"ERROR {type(e).__name__}: {e}"
+                if out.startswith("ERROR") and _same_failed_call_before(state["messages"], c, out):
+                    out += ("\nYou already made this exact call and got this exact error. Do NOT repeat it. "
+                            "Make a different call (for example edit_file with a longer, exact snippet, or write_file).")
             replies.append(ToolMessage(content=out, tool_call_id=c["id"], name=c["name"]))
         return {"messages": replies, "step": state["step"] + 1, "blocked": ""}
 
@@ -214,24 +285,34 @@ def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Conne
 
 
 BUILDER_SYSTEM = """You build an Inspect AI evaluation by editing the files of a template that is already in your working directory.
-Tools: read_file(path), write_file(path, content), fetch(url) for documentation only, run_in_sandbox(cmd) (may be unavailable).
+Tools: read_file(path), write_file(path, content), edit_file(path, old, new), fetch(url) for documentation only, run_in_sandbox(cmd).
+run_in_sandbox runs a shell command in a container (no internet) on a fresh copy of your working directory and returns its output.
+After writing the files, run the two commands given in "sandbox_commands" (pytest, then inspect eval with --limit 5). If either fails, read the error, fix the file with write_file and run it again. The task is done only when both succeed.
 Rules:
 - Every reply MUST be a tool call until all files are done. Never describe what you will do; just call the tool. ONE tool call per step.
-- Start by reading the main module, then rewrite it with write_file. Always write the COMPLETE file.
+- Start by reading the main module. Prefer edit_file(path, old, new) with a SHORT exact snippet over rewriting a file; use write_file only for a small file, and then write the COMPLETE file. The dataset constants (path, config, revision, split) may already be filled in.
 - Keep the file names. Every sample needs an explicit stable id taken from the dataset row. The Hugging Face revision must be the pinned SHA you are given.
-- Use only the dataset facts you are given; do not invent field names.
+- Use only the dataset facts you are given; do not invent field names. Look at example_row: when a field is a dict
+  (for example {"text": [...], "label": [...]}), the answer strings and letters are the lists INSIDE it.
+- Read the last line of an error (KeyError, ValueError, ...) and change the line it points at.
 - When every file in the plan is done, reply with a short plain-text summary and NO tool call."""
 
 
 def initial_messages(spec: dict[str, Any], plan: dict[str, Any], dataset_info: dict[str, Any],
-                     files: list[str]) -> list[BaseMessage]:
-    brief = {
+                     files: list[str], extra: dict[str, Any] | None = None,
+                     feedback: str | None = None) -> list[BaseMessage]:
+    brief = {**(extra or {}),
         "task": spec["task_name"], "answer_format": spec["answer_format"],
         "scoring_rule": spec["scoring_rule"], "model_graded": spec["model_graded"],
         "plan_order": plan["order"], "dataset": dataset_info, "template_files": files,
     }
-    return [SystemMessage(content=BUILDER_SYSTEM),
-            HumanMessage(content="Build this eval from the template.\n" + json.dumps(brief, indent=1))]
+    if feedback:
+        head = ("The Tester rejected your previous build of this eval. The files are already in your working "
+                "directory. Failure:\n" + feedback[-3000:] + "\n\nRead the failing file, fix it with write_file, then "
+                "run the sandbox commands again. Tool calls only.\n")
+    else:
+        head = "Build this eval from the template.\n"
+    return [SystemMessage(content=BUILDER_SYSTEM), HumanMessage(content=head + json.dumps(brief, indent=1))]
 
 
 # ---------------------------------------------------------------- node
@@ -240,27 +321,42 @@ def initial_messages(spec: dict[str, Any], plan: dict[str, Any], dataset_info: d
 def run_builder(*, spec: dict[str, Any], plan: dict[str, Any], dataset_info: dict[str, Any], llm: Any,
                 workdir: str | Path, db: sqlite3.Connection, run_id: str, attempt: int,
                 checkpoint_db: str | Path, thread_id: str, category: str = "A", max_steps: int = 20,
-                tools: dict[str, StructuredTool] | None = None, resume: bool = False) -> dict[str, Any]:
-    """Run (or resume, `resume=True`) the Builder loop. Returns {"final": text, "steps": n, "files": [...]}."""
+                prefill: Callable[[Path], None] | None = None,
+                tools: dict[str, StructuredTool] | None = None, resume: bool = False,
+                extra: dict[str, Any] | None = None, feedback: str | None = None,
+                verify_pending: Callable[[], str] = lambda: "") -> dict[str, Any]:
+    """Run (or resume, `resume=True`) the Builder loop. Returns {"final": text, "steps": n, "files": [...]}.
+    `feedback` starts a fix round on the files already in `workdir` (no template render).
+    `extra` is added to the brief (sandbox commands, example row)."""
     workdir = Path(workdir)
     cfg = {"configurable": {"thread_id": thread_id}, "recursion_limit": 3 * max_steps + 2}
     with SqliteSaver.from_conn_string(str(checkpoint_db)) as saver:
         base: dict[str, str] = {}
 
         def unfinished() -> list[str]:
+            if feedback:  # fix round: any subset of files may need changes
+                return []
             return [f for f in plan["order"] if (workdir / f).is_file() and (workdir / f).read_text() == base.get(f)]
 
         graph = build_graph(llm=llm, tools=tools or make_tools(workdir), db=db, run_id=run_id,
-                            attempt=attempt, checkpointer=saver, unfinished=unfinished)
+                            attempt=attempt, checkpointer=saver, unfinished=unfinished,
+                            verify_pending=verify_pending,
+                            max_nudges=MAX_NUDGES + (3 if tools is not None else 0))
         stop = ""
         try:
             if resume:
                 out = graph.invoke(None, cfg)
             else:
-                files = render_template(category, workdir, eval_name=spec["entry"],
-                                        description=dataset_info.get("description", spec["task_name"]))
+                if feedback:
+                    files = sorted(str(p.relative_to(workdir)) for p in workdir.rglob("*")
+                                   if p.is_file() and "__pycache__" not in p.parts)
+                else:
+                    files = render_template(category, workdir, eval_name=spec["entry"],
+                                            description=dataset_info.get("description", spec["task_name"]))
+                if prefill and not feedback:
+                    prefill(workdir)  # deterministic template fields (dataset constants) from Prefetch, not model work
                 base.update({f: (workdir / f).read_text() for f in files})
-                out = graph.invoke({"messages": initial_messages(spec, plan, dataset_info, files),
+                out = graph.invoke({"messages": initial_messages(spec, plan, dataset_info, files, extra, feedback),
                                     "step": 0, "blocked": "", "nudges": 0}, cfg)
         except GraphRecursionError:
             stop = "step limit reached"

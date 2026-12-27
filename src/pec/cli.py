@@ -99,6 +99,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from pec import cli_batch; cli_batch.register(sub)  # noqa: E702  W8: batch, report, export, import, doctor
     from pec import cli_serve; cli_serve.add_parser(sub)  # W7
+    from pec import cli_run; cli_run.register(sub)  # noqa: E702  W5: run, status, resume, cancel, approve
+
     a = p.parse_args(argv)
     return a.fn(a)
 
