@@ -6,6 +6,7 @@ then forwards OpenAI-compatible requests to the upstream and adds the real key.
 """
 
 import json
+import math
 import os
 import sys
 import urllib.error
@@ -21,6 +22,15 @@ ALLOWED_MODELS = set(filter(None, os.environ.get("ALLOWED_MODELS", "").split(","
 # Reference container alone) are aliased; every other caller still gets 403 for unknown models.
 SUBSTITUTE_SECRET = os.environ.get("SUBSTITUTE_SECRET", "")
 GRADER_MODEL = os.environ.get("GRADER_MODEL", "")
+# Budget (spec §7.5, R4). With INTERNAL_URL unset the proxy does no budget accounting (spike mode).
+# Otherwise every model call reserves before it is forwarded and reconciles after; if the internal
+# listener cannot be reached, the call is refused.
+INTERNAL_URL = os.environ.get("INTERNAL_URL", "").rstrip("/")
+INTERNAL_TOKEN = os.environ.get("INTERNAL_TOKEN", "")
+INTERNAL_HOST = os.environ.get("INTERNAL_HOST", "")  # Host header to send; empty = URL's own host
+RUN_ID = os.environ.get("RUN_ID", "")
+PROVIDER = os.environ.get("PROVIDER", "")
+DEFAULT_MAX_TOKENS = 4096  # keep equal to pec.budget.DEFAULT_MAX_TOKENS (the sidecar cannot import pec)
 
 
 def resolve_model(model, allowed, grader, substitute):
@@ -31,6 +41,29 @@ def resolve_model(model, allowed, grader, substitute):
     return model, False
 
 
+def estimate_input_tokens(payload: dict) -> int:
+    """No tokenizer in the sidecar: characters / 4 plus 20% (spec §6.6.4)."""
+    text = json.dumps(payload.get("messages") if "messages" in payload else payload.get("prompt", ""))
+    return math.ceil(len(text) / 4 * 1.2)
+
+
+def internal_call(path: str, obj: dict) -> tuple[int, dict]:
+    """POST to the host's internal listener. Raises OSError when it cannot be reached."""
+    req = urllib.request.Request(INTERNAL_URL + path, data=json.dumps(obj).encode(), method="POST")
+    req.add_header("Content-Type", "application/json")
+    req.add_header("X-PEC-Internal-Token", INTERNAL_TOKEN)
+    if INTERNAL_HOST:
+        req.add_header("Host", INTERNAL_HOST)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read())
+        except ValueError:
+            return e.code, {}
+
+
 def log(**fields) -> None:
     print(json.dumps(fields), file=sys.stdout, flush=True)
 
@@ -38,12 +71,30 @@ def log(**fields) -> None:
 class Handler(BaseHTTPRequestHandler):
     def _deny(self, code: int, reason: str) -> None:
         body = json.dumps({"error": {"code": reason}}).encode()
+        rule = {"model_not_allowed": "R7", "cap_reached": "R4"}.get(reason)
+        if INTERNAL_URL and rule:  # best effort: the audit row (spec §7.4); the denial already happened
+            try:
+                internal_call("/v1/internal/log", {"run_id": RUN_ID, "rule_id": rule, "decision": "block",
+                                                   "reason": reason, "tool": "model_call"})
+            except OSError:
+                pass
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
         log(event="deny", code=code, reason=reason, path=self.path)
+
+    def _reconcile(self, reservation_id, usage, failed: bool) -> None:
+        if not reservation_id:
+            return
+        u = usage or {}
+        try:
+            internal_call("/v1/internal/reconcile", {
+                "reservation_id": reservation_id, "failed": failed,
+                "input_tokens": u.get("prompt_tokens"), "output_tokens": u.get("completion_tokens")})
+        except OSError:
+            pass  # the reservation stays open; Budget.recover() closes it at the estimate after a crash
 
     def _handle(self) -> None:
         host = (self.headers.get("Host") or "").split(":")[0]
@@ -70,6 +121,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._deny(403, "model_not_allowed")  # rule R7
         if not self.path.startswith("/v1/"):
             return self._deny(404, "unknown_path")
+        reservation_id = None
+        if INTERNAL_URL and self.command == "POST" and body:
+            try:
+                payload = json.loads(body)
+                if not payload.get("max_tokens") and not payload.get("max_completion_tokens"):
+                    payload["max_tokens"] = DEFAULT_MAX_TOKENS  # every call sets max_tokens (spec §6.6.4)
+                    body = json.dumps(payload).encode()
+                role = self.headers.get("X-PEC-Role") or "unknown"
+                status_r, r = internal_call("/v1/internal/reserve", {
+                    "run_id": RUN_ID, "role": role, "provider": PROVIDER, "model": model or "",
+                    "input_tokens": estimate_input_tokens(payload),
+                    "max_tokens": payload.get("max_tokens") or payload.get("max_completion_tokens")})
+            except (OSError, ValueError):
+                return self._deny(503, "internal_unreachable")  # fail closed
+            if status_r == 402:
+                return self._deny(402, "cap_reached")  # answered at once, never held (R4)
+            if status_r != 200:
+                return self._deny(503, f"reserve_failed_{status_r}")
+            reservation_id = r["reservation_id"]
         # UPSTREAM is the provider's OpenAI-compatible base URL, e.g.
         # https://api.groq.com/openai/v1 or .../v1beta/openai (Gemini).
         req = urllib.request.Request(UPSTREAM + self.path[len("/v1"):], data=body, method=self.command)
@@ -82,17 +152,19 @@ class Handler(BaseHTTPRequestHandler):
         except urllib.error.HTTPError as e:
             data, status = e.read(), e.code
         except OSError as e:
+            self._reconcile(reservation_id, None, failed=True)
             return self._deny(502, f"upstream_unreachable:{type(e).__name__}")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
         usage = {}
         try:
             usage = json.loads(data).get("usage") or {}
         except (ValueError, AttributeError):
             pass
+        self._reconcile(reservation_id, usage, failed=status >= 400)  # before replying: spend is current
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
         log(event="forward", model=model, status=status, path=self.path, usage=usage)
 
     do_GET = _handle

@@ -1,0 +1,15 @@
+# Free models (spec §6.6.1). The estimator prices every entry here at 0, even when LiteLLM lists a
+# paid price for the same ID (spec §6.6.3). Token caps are the control for "free_if_no_billing".
+# Anything not matched here is Paid. Patterns use fnmatch on the model id (text after the first ':').
+# Caps are not measured yet (day 2 script); see docs/W4.md.
+version: 1
+entries:
+  - {provider: fake,       model: "*",        kind: guaranteed}                # no network
+  - {provider: ollama,     model: "*",        kind: guaranteed}                # runs on the user's machine
+  - {provider: openrouter, model: "*:free",   kind: guaranteed}                # ID must end in :free
+  - {provider: groq,       model: "openai/gpt-oss-20b",         kind: free_if_no_billing}
+  - {provider: groq,       model: "llama-3.1-8b-instant",       kind: free_if_no_billing}
+  - {provider: groq,       model: "llama-3.3-70b-versatile",    kind: free_if_no_billing}
+  - {provider: gemini,     model: "gemini-2.0-flash",           kind: free_if_no_billing}
+  - {provider: gemini,     model: "gemini-2.5-flash",           kind: free_if_no_billing}
+  - {provider: gemini,     model: "gemini-2.5-flash-lite",      kind: free_if_no_billing}
