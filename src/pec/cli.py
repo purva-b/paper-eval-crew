@@ -97,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--entries", default="entries.yaml")
     c.set_defaults(fn=_cmd_classify_all)
 
+    from pec import cli_run; cli_run.register(sub)  # noqa: E702  W5: run, status, resume, cancel, approve
+
     a = p.parse_args(argv)
     return a.fn(a)
 
