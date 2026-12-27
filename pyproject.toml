@@ -1,0 +1,14 @@
+[project]
+name = "paper-eval-crew"
+version = "0.0.1"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "langgraph>=0.2",
+  "langgraph-checkpoint-sqlite>=2.0",
+  "fastapi",
+  "uvicorn",
+  "httpx",
+]
+
+[dependency-groups]
+dev = ["pytest"]

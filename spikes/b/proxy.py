@@ -1,0 +1,78 @@
+"""Spike B: minimal model proxy sidecar (spec §6.4, §7.0, §7.3 R7).
+
+Standard library only, so it runs in a plain python:3.12-slim image.
+Checks the per-run secret and the Host header, enforces the run's model list,
+then forwards OpenAI-compatible requests to the upstream and adds the real key.
+"""
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+SECRET = os.environ["PEC_SECRET"]
+UPSTREAM = os.environ["UPSTREAM"].rstrip("/")
+UPSTREAM_KEY = os.environ.get("UPSTREAM_KEY", "")
+ALLOWED_HOSTS = set(os.environ.get("ALLOWED_HOSTS", "pec-proxy,127.0.0.1,localhost").split(","))
+ALLOWED_MODELS = set(filter(None, os.environ.get("ALLOWED_MODELS", "").split(",")))
+
+
+def log(**fields) -> None:
+    print(json.dumps(fields), file=sys.stdout, flush=True)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _deny(self, code: int, reason: str) -> None:
+        body = json.dumps({"error": {"code": reason}}).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        log(event="deny", code=code, reason=reason, path=self.path)
+
+    def _handle(self) -> None:
+        host = (self.headers.get("Host") or "").split(":")[0]
+        if host not in ALLOWED_HOSTS:
+            return self._deny(403, "bad_host")
+        if self.headers.get("Authorization") != f"Bearer {SECRET}":
+            return self._deny(401, "bad_secret")
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else None
+        model = None
+        if body:
+            try:
+                model = json.loads(body).get("model")
+            except ValueError:
+                return self._deny(400, "bad_json")
+        if model is not None and ALLOWED_MODELS and model not in ALLOWED_MODELS:
+            return self._deny(403, "model_not_allowed")  # rule R7
+        req = urllib.request.Request(UPSTREAM + self.path, data=body, method=self.command)
+        req.add_header("Content-Type", "application/json")
+        if UPSTREAM_KEY:
+            req.add_header("Authorization", f"Bearer {UPSTREAM_KEY}")
+        try:
+            with urllib.request.urlopen(req, timeout=300) as resp:
+                data, status = resp.read(), resp.status
+        except urllib.error.HTTPError as e:
+            data, status = e.read(), e.code
+        except OSError as e:
+            return self._deny(502, f"upstream_unreachable:{type(e).__name__}")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+        log(event="forward", model=model, status=status, path=self.path)
+
+    do_GET = _handle
+    do_POST = _handle
+
+    def log_message(self, *args) -> None:  # silence default stderr access log
+        pass
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

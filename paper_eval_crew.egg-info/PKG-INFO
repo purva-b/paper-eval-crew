@@ -1,0 +1,9 @@
+Metadata-Version: 2.4
+Name: paper-eval-crew
+Version: 0.0.1
+Requires-Python: <3.13,>=3.12
+Requires-Dist: langgraph>=0.2
+Requires-Dist: langgraph-checkpoint-sqlite>=2.0
+Requires-Dist: fastapi
+Requires-Dist: uvicorn
+Requires-Dist: httpx

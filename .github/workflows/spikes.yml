@@ -1,0 +1,25 @@
+name: spikes
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  spikes-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install
+        run: |
+          uv python install 3.12
+          uv venv --python 3.12 .venv
+          VIRTUAL_ENV=.venv uv pip install -e . pytest
+      - name: Spike A (LangGraph checkpoint, interrupt, kill -9)
+        run: .venv/bin/python -m pytest spikes/a -q
+      - name: Spike B (proxy sidecar, internal network) on Linux Docker Engine
+        # On Linux, host.docker.internal needs host-gateway, and the mock
+        # upstream must listen on the bridge gateway, not only 127.0.0.1 (spec §7.0).
+        env:
+          PEC_LINUX: "1"
+        run: .venv/bin/python -m pytest spikes/b -q
