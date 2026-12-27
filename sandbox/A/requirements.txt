@@ -1,0 +1,10 @@
+# Category A sandbox image (spec 7.0). inspect_ai and the common eval-repo deps only.
+# inspect_evals is deliberately NOT here, so the Builder cannot read existing implementations.
+# TODO(W2 template): replace with the inspect-evals-template's pinned deps once templates/A exists.
+inspect_ai==0.3.298
+datasets>=2.16,<5
+huggingface_hub>=0.20
+pyyaml
+openai  # Inspect's openai-api provider, used to reach the proxy
+pytest
+tiktoken  # encodings are baked into the image (no internet in the sandbox)
