@@ -121,7 +121,7 @@ Only the nodes that need judgment use a model. The rest are plain code.
 | Node | Model? | Input | Output | Tools (all wrapped by the guard) |
 |---|---|---|---|---|
 | **Scout** | No | arXiv URL | `scout.json`: in Register? open submission? license (recorded; stops the run only outside benchmark mode) dataset reachable? | Code only: Register search, issue lookup, HTTP GET through the allowlist |
-| **Prefetch** | No | `scout.json` | Dataset at the pinned URL or `revision=`, stored in `runs/<id>/data/` as an offline Hugging Face cache. The sandbox mounts it read-only with `HF_HUB_OFFLINE=1`; loaders still use `revision=` (C2) and resolve from the cache. Also builds the fixed sample-ID list for M2 (§11.2). | Code only |
+| **Prefetch** | No | `scout.json` | Dataset at the pinned URL or `revision=`, stored in `runs/<id>/data/` as an offline Hugging Face cache **in the `datasets` processed-cache layout** (a plain hub snapshot is not enough for `datasets` offline; day-4 finding). The sandbox mounts it read-only with `HF_HUB_OFFLINE=1`; loaders still use `revision=` (C2) and resolve from the cache. Also builds the fixed sample-ID list for M2 (§11.2). | Code only |
 | **Reader** | Yes | Paper PDF (text from `pdfplumber`, per page) | `spec.json`: tasks, **category** (§11.7), sample format, input type (text, image, audio), scoring rule, grader prompt if model-graded, tools the solver needs if agentic, models tested, reported scores from two independent passes (text and tables), each with page number and raw snippet, missing details. `plan.json`: files to build and their order. | `read_pdf_page(n)` |
 | **Classify** | Code first; a model only on a tie | `spec.json` and Prefetch's dataset sample. **It never reads the reference source**, so the reference's design does not leak to the Builder. | `category.json`: category A–F (§11.7), the evidence for it, and a ranked fallback list | Code only (§11.8) |
 | **Score check** | No | `spec.json` | Reported scores marked `verified` or `unverified` | Code only. A score is `verified` when the Reader's two independent extractions (text pass and table pass) agree, and its raw snippet contains the number. No user step. `unverified` scores are kept and flagged in the report, and the paper comparison skips them. |
@@ -422,7 +422,7 @@ It must meet the Register's upstream rules:
   REPORT.md
 ```
 
-Generated with `uvx copier copy` using `layout=single-eval`. The Builder keeps the template's file names, which `inspect-evals-lint` expects. Day 3 confirms this tree against the template's real output.
+Generated with `uvx copier copy` using `layout=single-eval`. The Builder keeps the template's file names, which `inspect-evals-lint` expects. **Day 3 finding (2026-12-27):** the real template output has no `dataset.py`, `scorer.py` or per-eval `REPORT.md`; the task and loader live in `src/<pkg>/<pkg>.py`, and it also adds `src/examples/`, `.github/` and `agent_artefacts/`. The real tree (43 files) is in `docs/DAY3.md` and is the one the Builder follows; `REPORT.md` is written by the Reporter at the repo root.
 
 ### 9.1 Submission (user's choice)
 
