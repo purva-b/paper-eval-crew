@@ -1,0 +1,30 @@
+{
+  "entry": "openbookqa",
+  "category": "A",
+  "answer_format": "direct",
+  "template": "A",
+  "files": [
+    {
+      "path": "src/openbookqa/eval.yaml",
+      "purpose": "title, description, version, task list"
+    },
+    {
+      "path": "src/openbookqa/openbookqa.py",
+      "purpose": "dataset loader (pinned revision, explicit ids), @task, scorer"
+    },
+    {
+      "path": "tests/test_openbookqa.py",
+      "purpose": "record_to_sample and scorer tests that need no network"
+    },
+    {
+      "path": "README.md",
+      "purpose": "what the eval measures and how to run it"
+    }
+  ],
+  "order": [
+    "src/openbookqa/eval.yaml",
+    "src/openbookqa/openbookqa.py",
+    "tests/test_openbookqa.py",
+    "README.md"
+  ]
+}

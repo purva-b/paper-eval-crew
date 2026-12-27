@@ -1,0 +1,270 @@
+"""Builder node (spec §6.1, §6.3): a LangGraph cycle  agent -> guard -> tool -> agent.
+
+* One tool call per step. If the model emits several, only the first runs; the rest
+  get a "skipped" tool reply (every tool call needs a reply in the chat format).
+* The guard node runs before the tool node and writes `guard_log` (day-3 stub: allow-all).
+* The graph is checkpointed after every step with `SqliteSaver`, so a finished model
+  call is never repeated after a crash; only an in-flight call is sent again (G5).
+* Tools: read_file / write_file (inside `workdir` only), fetch (documentation hosts only),
+  run_in_sandbox (NOT IMPLEMENTED until the sandbox module from day 4 exists).
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated, Any, TypedDict
+from urllib.parse import urlparse
+
+import httpx
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import StructuredTool
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.errors import GraphRecursionError
+from langgraph.graph.message import add_messages
+
+from pec.guard import guard as guard_mod
+
+TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
+DOC_HOSTS = frozenset({
+    "inspect.aisi.org.uk", "inspect.ai-safety-institute.org.uk", "docs.python.org",
+    "huggingface.co", "datasets-server.huggingface.co", "docs.pytest.org",
+})
+MAX_FILE_CHARS = 20_000
+MAX_FETCH_CHARS = 8_000
+
+
+class BuilderState(TypedDict):
+    messages: Annotated[list[BaseMessage], add_messages]
+    step: int       # tool steps done so far; becomes the guard_log tool_call_index
+    blocked: str    # non-empty when the guard refused the pending call
+    nudges: int     # times the loop told the model it was not finished
+
+
+# ---------------------------------------------------------------- template
+
+
+def render_template(category: str, dest: str | Path, *, eval_name: str, description: str) -> list[str]:
+    """Copy `templates/<category>` into `dest`, replacing __EVAL__ / __PKG__ / __DESC__ in names and text."""
+    src = TEMPLATES / category
+    if not src.is_dir():
+        raise FileNotFoundError(f"no template for category {category}")
+    pkg = eval_name.replace("-", "_")
+    sub = {"__EVAL__": eval_name, "__PKG__": pkg, "__DESC__": description}
+
+    def fill(s: str) -> str:
+        for k, v in sub.items():
+            s = s.replace(k, v)
+        return s
+
+    dest = Path(dest)
+    written = []
+    for f in sorted(p for p in src.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        rel = Path(fill(str(f.relative_to(src))))
+        out = dest / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(fill(f.read_text()))
+        written.append(str(rel))
+    return written
+
+
+# ---------------------------------------------------------------- tools
+
+
+def make_tools(workdir: Path, doc_hosts: frozenset[str] = DOC_HOSTS,
+               http_get: Callable[[str], str] | None = None) -> dict[str, StructuredTool]:
+    root = workdir.resolve()
+
+    def safe(path: str) -> Path:
+        p = (root / path).resolve()  # resolves symlinks and ..
+        if p != root and root not in p.parents:
+            raise PermissionError(f"path escapes workdir: {path}")
+        return p
+
+    def read_file(path: str) -> str:
+        """Read a text file inside the working directory (relative path)."""
+        p = safe(path)
+        if p.is_dir():
+            return "\n".join(sorted(str(q.relative_to(root)) for q in p.rglob("*") if q.is_file()))
+        return p.read_text()[:MAX_FILE_CHARS]
+
+    def write_file(path: str, content: str) -> str:
+        """Write (overwrite) a text file inside the working directory (relative path)."""
+        p = safe(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if content.count("\\n") > content.count("\n"):
+            # shortcut: qwen2.5-coder:7b double-escapes file bodies; undo it. Drop when a stronger model is the default.
+            content = content.replace("\\n", "\n").replace('\\"', '"').replace("\\t", "\t")
+        p.write_text(content)
+        return f"wrote {len(content)} chars to {path}"
+
+    def fetch(url: str) -> str:
+        """GET a documentation page (allowlisted hosts only) and return its text."""
+        host = urlparse(url).hostname or ""
+        if urlparse(url).scheme != "https" or host not in doc_hosts:
+            raise PermissionError(f"host not on the documentation allowlist: {host or url}")
+        body = http_get(url) if http_get else httpx.get(url, timeout=20, follow_redirects=False).text
+        return body[:MAX_FETCH_CHARS]
+
+    def run_in_sandbox(cmd: str) -> str:
+        """Run a shell command in the sandbox container (fresh working copy each call)."""
+        # shortcut: the sandbox is W3's day-4 module (src/pec/sandbox.py); until it exists this raises.
+        raise NotImplementedError("run_in_sandbox: the sandbox module is not built yet (day 4)")
+
+    return {f.__name__: StructuredTool.from_function(f, name=f.__name__)
+            for f in (read_file, write_file, fetch, run_in_sandbox)}
+
+
+# ---------------------------------------------------------------- graph
+
+
+def recover_tool_call(ai: AIMessage, names: set[str]) -> AIMessage:
+    """Some local models (measured: qwen2.5-coder:7b on Ollama) print the tool call as JSON text
+    instead of a structured call. Accept ONE `{"name": ..., "arguments": {...}}` object in the text."""
+    if ai.tool_calls or not isinstance(ai.content, str):
+        return ai
+    dec = json.JSONDecoder()
+    for i, ch in enumerate(ai.content):
+        if ch != "{":
+            continue
+        try:
+            obj, _ = dec.raw_decode(ai.content[i:])
+        except ValueError:
+            continue
+        args = obj.get("arguments", obj.get("parameters")) if isinstance(obj, dict) else None
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except ValueError:
+                args = None
+        if isinstance(obj, dict) and obj.get("name") in names and isinstance(args, dict):
+            return AIMessage(content=ai.content[:i].strip(), id=ai.id, usage_metadata=ai.usage_metadata,
+                             tool_calls=[{"name": obj["name"], "args": args, "id": f"text-{abs(hash(ai.content)) % 10**8}",
+                                          "type": "tool_call"}])
+    return ai
+
+
+MAX_NUDGES = 3
+
+
+def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Connection, run_id: str,
+                attempt: int, checkpointer: Any, node_name: str = "builder",
+                unfinished: Callable[[], list[str]] = lambda: []):
+    """`unfinished()` lists plan files the model has not changed yet; while it is non-empty a reply
+    without a tool call is answered with a reminder (at most MAX_NUDGES times) instead of ending."""
+    agent_llm = llm.bind_tools(list(tools.values()))
+
+    def agent(state: BuilderState) -> dict[str, Any]:
+        return {"messages": [recover_tool_call(agent_llm.invoke(state["messages"]), set(tools))]}
+
+    def after_agent(state: BuilderState) -> str:
+        last = state["messages"][-1]
+        if isinstance(last, AIMessage) and last.tool_calls:
+            return "guard"
+        return "nudge" if state["nudges"] < MAX_NUDGES and unfinished() else END
+
+    def nudge(state: BuilderState) -> dict[str, Any]:
+        todo = ", ".join(unfinished())
+        return {"nudges": state["nudges"] + 1,
+                "messages": [HumanMessage(content=f"You are not finished: these files are still unchanged: {todo}. "
+                                                  "Reply with a tool call only (no prose): write_file with the complete new content of the next file.")]}
+
+    def guard(state: BuilderState) -> dict[str, Any]:
+        # No model call and no side effect before the log row (re-run safe, spec §6.3).
+        call = state["messages"][-1].tool_calls[0]  # type: ignore[union-attr]
+        d = guard_mod.check(db, guard_mod.ToolCall(run_id, node_name, attempt, state["step"], node_name,
+                                                   call["name"], call["args"]))
+        return {"blocked": "" if d.decision == guard_mod.ALLOW else f"{d.rule_id}: {d.reason}"}
+
+    def tool(state: BuilderState) -> dict[str, Any]:
+        calls = state["messages"][-1].tool_calls  # type: ignore[union-attr]
+        replies: list[ToolMessage] = []
+        for i, c in enumerate(calls):
+            if i > 0:
+                out = "skipped: one tool call per step; call it again in your next step"
+            elif state["blocked"]:
+                out = f"BLOCKED by guard ({state['blocked']})"
+            elif c["name"] not in tools:
+                out = f"ERROR: unknown tool {c['name']}"
+            else:
+                try:
+                    out = str(tools[c["name"]].invoke(c["args"]))
+                except Exception as e:  # tool errors go back to the model, they do not crash the run
+                    out = f"ERROR {type(e).__name__}: {e}"
+            replies.append(ToolMessage(content=out, tool_call_id=c["id"], name=c["name"]))
+        return {"messages": replies, "step": state["step"] + 1, "blocked": ""}
+
+    g = StateGraph(BuilderState)
+    g.add_node("agent", agent)
+    g.add_node("guard", guard)
+    g.add_node("tool", tool)
+    g.add_node("nudge", nudge)
+    g.add_edge(START, "agent")
+    g.add_conditional_edges("agent", after_agent, {"guard": "guard", "nudge": "nudge", END: END})
+    g.add_edge("nudge", "agent")
+    g.add_edge("guard", "tool")
+    g.add_edge("tool", "agent")
+    return g.compile(checkpointer=checkpointer)
+
+
+# ---------------------------------------------------------------- prompt
+
+
+BUILDER_SYSTEM = """You build an Inspect AI evaluation by editing the files of a template that is already in your working directory.
+Tools: read_file(path), write_file(path, content), fetch(url) for documentation only, run_in_sandbox(cmd) (may be unavailable).
+Rules:
+- Every reply MUST be a tool call until all files are done. Never describe what you will do; just call the tool. ONE tool call per step.
+- Start by reading the main module, then rewrite it with write_file. Always write the COMPLETE file.
+- Keep the file names. Every sample needs an explicit stable id taken from the dataset row. The Hugging Face revision must be the pinned SHA you are given.
+- Use only the dataset facts you are given; do not invent field names.
+- When every file in the plan is done, reply with a short plain-text summary and NO tool call."""
+
+
+def initial_messages(spec: dict[str, Any], plan: dict[str, Any], dataset_info: dict[str, Any],
+                     files: list[str]) -> list[BaseMessage]:
+    brief = {
+        "task": spec["task_name"], "answer_format": spec["answer_format"],
+        "scoring_rule": spec["scoring_rule"], "model_graded": spec["model_graded"],
+        "plan_order": plan["order"], "dataset": dataset_info, "template_files": files,
+    }
+    return [SystemMessage(content=BUILDER_SYSTEM),
+            HumanMessage(content="Build this eval from the template.\n" + json.dumps(brief, indent=1))]
+
+
+# ---------------------------------------------------------------- node
+
+
+def run_builder(*, spec: dict[str, Any], plan: dict[str, Any], dataset_info: dict[str, Any], llm: Any,
+                workdir: str | Path, db: sqlite3.Connection, run_id: str, attempt: int,
+                checkpoint_db: str | Path, thread_id: str, category: str = "A", max_steps: int = 20,
+                tools: dict[str, StructuredTool] | None = None, resume: bool = False) -> dict[str, Any]:
+    """Run (or resume, `resume=True`) the Builder loop. Returns {"final": text, "steps": n, "files": [...]}."""
+    workdir = Path(workdir)
+    cfg = {"configurable": {"thread_id": thread_id}, "recursion_limit": 3 * max_steps + 2}
+    with SqliteSaver.from_conn_string(str(checkpoint_db)) as saver:
+        base: dict[str, str] = {}
+
+        def unfinished() -> list[str]:
+            return [f for f in plan["order"] if (workdir / f).is_file() and (workdir / f).read_text() == base.get(f)]
+
+        graph = build_graph(llm=llm, tools=tools or make_tools(workdir), db=db, run_id=run_id,
+                            attempt=attempt, checkpointer=saver, unfinished=unfinished)
+        stop = ""
+        try:
+            if resume:
+                out = graph.invoke(None, cfg)
+            else:
+                files = render_template(category, workdir, eval_name=spec["entry"],
+                                        description=dataset_info.get("description", spec["task_name"]))
+                base.update({f: (workdir / f).read_text() for f in files})
+                out = graph.invoke({"messages": initial_messages(spec, plan, dataset_info, files),
+                                    "step": 0, "blocked": "", "nudges": 0}, cfg)
+        except GraphRecursionError:
+            stop = "step limit reached"
+            out = graph.get_state(cfg).values
+    last = out["messages"][-1]
+    return {"final": stop or str(last.content), "steps": out["step"],
+            "files": sorted(str(p.relative_to(workdir)) for p in workdir.rglob("*") if p.is_file())}

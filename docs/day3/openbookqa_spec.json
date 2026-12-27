@@ -1,0 +1,446 @@
+{
+  "entry": "openbookqa",
+  "task_name": "openbookqa",
+  "reported_scores": [
+    {
+      "task": "Dev",
+      "model": "Human solver",
+      "value": 89.3,
+      "page": 8,
+      "snippet": "Human solver 89.3* 91.7*",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "Human solver",
+      "value": 91.7,
+      "page": 8,
+      "snippet": "Human solver 89.3* 91.7*",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "Guess All (\u201crandom\u201d)",
+      "value": 25.0,
+      "page": 8,
+      "snippet": "Guess All (\u201crandom\u201d) 25.0 25.0",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "Guess All (\u201crandom\u201d)",
+      "value": 25.0,
+      "page": 8,
+      "snippet": "Guess All (\u201crandom\u201d) 25.0 25.0",
+      "passes": [
+        "text"
+      ],
+      "verified": false
+    },
+    {
+      "task": "Dev",
+      "model": "TupleInference",
+      "value": 15.9,
+      "page": 8,
+      "snippet": "TupleInference 15.9 17.9",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "TupleInference",
+      "value": 17.9,
+      "page": 8,
+      "snippet": "TupleInference 15.9 17.9",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "PMI (Waterloo corpus)",
+      "value": 19.7,
+      "page": 8,
+      "snippet": "PMI (Waterloo corpus) 19.7 21.2",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "PMI (Waterloo corpus)",
+      "value": 21.2,
+      "page": 8,
+      "snippet": "PMI (Waterloo corpus) 19.7 21.2",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "TableILP",
+      "value": 20.0,
+      "page": 8,
+      "snippet": "TableILP 20.0 23.4",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "TableILP",
+      "value": 23.4,
+      "page": 8,
+      "snippet": "TableILP 20.0 23.4",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "DGEM",
+      "value": 27.4,
+      "page": 8,
+      "snippet": "DGEM 27.4 24.4",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "DGEM",
+      "value": 24.4,
+      "page": 8,
+      "snippet": "DGEM 27.4 24.4",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "IR with F",
+      "value": 25.5,
+      "page": 8,
+      "snippet": "IR with F 25.5 24.8",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "IR with F",
+      "value": 24.8,
+      "page": 8,
+      "snippet": "IR with F 25.5 24.8",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "TupleInference with F",
+      "value": 23.6,
+      "page": 8,
+      "snippet": "TupleInference with F 23.6 26.6",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "TupleInference with F",
+      "value": 26.6,
+      "page": 8,
+      "snippet": "TupleInference with F 23.6 26.6",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "DGEM with F",
+      "value": 28.2,
+      "page": 8,
+      "snippet": "DGEM with F 28.2 24.6",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "DGEM with F",
+      "value": 24.6,
+      "page": 8,
+      "snippet": "DGEM with F 28.2 24.6",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "Embedd+Sim",
+      "value": 44.6,
+      "page": 8,
+      "snippet": "Embedd+Sim 44.6 41.8",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "Embedd+Sim",
+      "value": 41.8,
+      "page": 8,
+      "snippet": "Embedd+Sim 44.6 41.8",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "ESIM",
+      "value": 53.9,
+      "page": 8,
+      "snippet": "ESIM 53.9\u00b10.4 48.9\u00b11.1",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "ESIM",
+      "value": 48.9,
+      "page": 8,
+      "snippet": "ESIM 53.9\u00b10.4 48.9\u00b11.1",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "Plausible Answer Detector",
+      "value": 54.4,
+      "page": 8,
+      "snippet": "Plausible Answer Detector 54.4\u00b10.7 49.6\u00b10.7",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "Plausible Answer Detector",
+      "value": 49.6,
+      "page": 8,
+      "snippet": "Plausible Answer Detector 54.4\u00b10.7 49.6\u00b10.7",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "Odd-one-out Solver",
+      "value": 56.9,
+      "page": 8,
+      "snippet": "Odd-one-out Solver 56.9\u00b10.5 50.2\u00b11.6",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "Odd-one-out Solver",
+      "value": 50.2,
+      "page": 8,
+      "snippet": "Odd-one-out Solver 56.9\u00b10.5 50.2\u00b11.6",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "Question Match",
+      "value": 54.6,
+      "page": 8,
+      "snippet": "Question Match 54.6\u00b11.2 50.2\u00b10.9",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "Question Match",
+      "value": 50.2,
+      "page": 8,
+      "snippet": "Question Match 54.6\u00b11.2 50.2\u00b10.9",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "f",
+      "value": 63.0,
+      "page": 8,
+      "snippet": "f 63.0\u00b12.3 55.8\u00b12.3",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "f",
+      "value": 55.8,
+      "page": 8,
+      "snippet": "f 63.0\u00b12.3 55.8\u00b12.3",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "f + WordNet",
+      "value": 57.6,
+      "page": 8,
+      "snippet": "f + WordNet 57.6\u00b11.4 56.3\u00b11.3",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "f + WordNet",
+      "value": 56.3,
+      "page": 8,
+      "snippet": "f + WordNet 57.6\u00b11.4 56.3\u00b11.3",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "f + ConceptNet",
+      "value": 57.0,
+      "page": 8,
+      "snippet": "f + ConceptNet 57.0\u00b11.6 53.7\u00b11.5",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "f + ConceptNet",
+      "value": 53.7,
+      "page": 8,
+      "snippet": "f + ConceptNet 57.0\u00b11.6 53.7\u00b11.5",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Dev",
+      "model": "f + k",
+      "value": 80.2,
+      "page": 8,
+      "snippet": "f + k 80.2\u00b11.1 76.9\u00b10.7",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    },
+    {
+      "task": "Test",
+      "model": "f + k",
+      "value": 76.9,
+      "page": 8,
+      "snippet": "f + k 80.2\u00b11.1 76.9\u00b10.7",
+      "passes": [
+        "table",
+        "text"
+      ],
+      "verified": true
+    }
+  ],
+  "input_type": "text",
+  "answer_format": "direct",
+  "scoring_rule": "exact_match",
+  "model_graded": false,
+  "grader_prompt": null,
+  "tools_needed": [],
+  "runs_code": false,
+  "empty_answer_ok": false,
+  "missing_details": []
+}
