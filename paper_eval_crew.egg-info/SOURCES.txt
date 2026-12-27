@@ -1,6 +1,0 @@
-pyproject.toml
-paper_eval_crew.egg-info/PKG-INFO
-paper_eval_crew.egg-info/SOURCES.txt
-paper_eval_crew.egg-info/dependency_links.txt
-paper_eval_crew.egg-info/requires.txt
-paper_eval_crew.egg-info/top_level.txt
