@@ -21,7 +21,7 @@ Machine: Apple M4 Pro, 24 GB RAM, macOS 26.6.2, Docker Desktop 29.2.1.
 
 | Item | Status | What unblocks it |
 |---|---|---|
-| Ollama through the proxy | Blocked: Homebrew installs fail inside this agent's sandbox | Owner runs `brew install ollama`, then `ollama serve` and `ollama pull qwen2.5:0.5b` |
+| Ollama through the proxy | **Done.** Ollama v0.40.26 (official release, SHA-256 checked) in `~/.local/ollama`, model `qwen2.5:0.5b`. Sandbox → proxy → Ollama returned "pong" in 0.04 s with token usage; sandbox cannot reach Ollama directly. | `spikes/b/test_spike_b_ollama.py` (2 tests) |
 | One real free hosted provider (Groq, Gemini or OpenRouter) | Blocked: needs a free API key | Owner signs up for one free key |
 | Spike B on Linux (host-gateway) | Workflow written (`.github/workflows/spikes.yml`), not run | A GitHub repo to push to |
 
