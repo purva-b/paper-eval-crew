@@ -366,7 +366,7 @@ def spawn_worker(db_path: str, run_id: str) -> int:
     run_dir = Path(db_path).resolve().parent / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     log = open(run_dir / "worker.log", "ab")
-    p = subprocess.Popen([sys.executable, "-m", "pec.run", "worker", str(db_path), run_id], stdout=log, stderr=subprocess.STDOUT,
+    p = subprocess.Popen([sys.executable, "-m", "pec.run", "worker", str(db_path), run_id], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                          start_new_session=True, cwd=REPO_ROOT, env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")})
     atomic_write(run_dir / "worker.pid", str(p.pid))
     return p.pid
