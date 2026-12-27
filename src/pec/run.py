@@ -271,10 +271,11 @@ class RunCtx:
                 "by_model": {m: sum(1 for r in fw if r.get("model") == m) for m in {r.get("model") for r in fw}},
                 "denied": sum(1 for r in rows if r.get("event") == "deny")}
 
-    def chat(self, role: str) -> Any:
+    def chat(self, role: str, temperature: float = 0.0) -> Any:
         st = self.ensure_stack()
         meter = self.meters.setdefault(role, LoggedMeter(path=self.run_dir / "llm_calls.jsonl", role=role))
-        return models.make_chat_model(self.role(role), proxy_url=st.host_url, secret=st.secret, meter=meter, timeout=600)
+        return models.make_chat_model(self.role(role), proxy_url=st.host_url, secret=st.secret, meter=meter, timeout=600,
+                                      temperature=temperature)
 
     def close(self, keep_stack: bool = False) -> None:
         if self.ref_image:
@@ -401,7 +402,9 @@ def execute(run_id: str, db_path: str) -> None:
     ctx.set_status("running")
     live = {r[0] for r in db.execute("SELECT run_id FROM runs WHERE status IN ('running','waiting_for_approval')")}
     try:
-        sweep_orphans(live - {run_id})  # containers of runs that are not live (spec 6.4)
+        # containers of runs that are not live (spec 6.4). Assumes one run store per Docker name prefix.
+        from pec import sandbox
+        sweep_orphans(live - {run_id}, name_prefix=sandbox.PREFIX)
         with SqliteSaver.from_conn_string(str(ctx.run_dir / "graph.sqlite")) as saver:
             g = graph.build(ctx, saver)
             cfg = {"configurable": {"thread_id": run_id}, "recursion_limit": 200}

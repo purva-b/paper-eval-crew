@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -45,7 +46,7 @@ def write_report(ctx: Any, workdir: Path | None) -> None:
     spec, cat = _j(rd / "spec.json"), _j(rd / "category.json")
     sc = _j(rd / "scorecheck.json")
     counts = ctx.proxy_counts()
-    stages = ctx.db.execute("SELECT stage, attempt, status, started_at, ended_at, tokens FROM stages WHERE run_id=? ORDER BY started_at",
+    stages = ctx.db.execute("SELECT stage, attempt, status, started_at, ended_at, tokens FROM stages WHERE run_id=? ORDER BY rowid",
                             (ctx.run_id,)).fetchall()
     guard = ctx.db.execute("SELECT decision, COUNT(*) FROM guard_log WHERE run_id=? GROUP BY decision", (ctx.run_id,)).fetchall()
     L: list[str] = [f"# Report: {entry['entry']}", ""]
@@ -92,7 +93,7 @@ def write_report(ctx: Any, workdir: Path | None) -> None:
               "Prompts and solvers are not compared. With few samples it means 'not clearly different', not 'equal'.", ""]
     L += ["## Measurements",
           f"- Model calls through the proxy: {counts['calls']} ({counts['ok']} ok), tokens {counts['tokens']}, by model {counts['by_model']}",
-          f"- Wall time: {(_j(rd / 'wall.json') or {}).get('seconds')} s (excluding time spent after the last resume point)",
+          f"- Wall time: {round((_j(rd / 'wall.json') or {}).get('seconds', 0) + time.time() - ctx.t0, 1)} s (sum over worker processes; time between a kill and its resume is not counted)",
           f"- Guard decisions: {dict(guard)}", "", "| stage | attempt | status | tokens |", "|---|---|---|---|"]
     L += [f"| {s} | {a} | {st} | {tok} |" for s, a, st, _b, _e, tok in stages]
     L.append("")

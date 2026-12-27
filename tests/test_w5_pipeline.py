@@ -194,7 +194,7 @@ def test_run_entry_and_start_run_contract(tmp_path, monkeypatch):
         return g.compile(checkpointer=saver)
 
     monkeypatch.setattr(graph, "build", fake_build)
-    monkeypatch.setattr(R, "sweep_orphans", lambda live: [])
+    monkeypatch.setattr(R, "sweep_orphans", lambda live, **kw: [])
     res = R.run_entry({"paper_url": "p", "entry": "e", "benchmark": True, "models": {}}, str(tmp_path / "pec.sqlite"))
     assert res["status"] == "done" and res["covered"] is True and res["parity"] == "pass" and res["entry"] == "e"
     spawned = []

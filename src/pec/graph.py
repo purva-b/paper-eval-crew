@@ -179,7 +179,7 @@ def build(ctx: RunCtx, saver):  # noqa: C901
         spec, plan, cat, att = j("spec.json"), j("plan.json"), category(s), s["attempt"]
         # eval.yaml and README are filled by the template and Prefetch; the Builder's work is the loader and the tests
         pk = pkg_of(spec["entry"])
-        plan = {**plan, "category": cat, "template": cat, "order": [f"src/{pk}/{pk}.py", f"tests/test_{pk}.py"]}
+        plan = {**plan, "category": cat, "template": cat, "order": [f"src/{pk}/{pk}.py"]}
         wd = workdir_of(s)
         pkg = pkg_of(spec["entry"])
         target = ctx.bare(ctx.targets()[0])
@@ -202,6 +202,24 @@ def build(ctx: RunCtx, saver):  # noqa: C901
                              ('DATASET_SPLIT = "test"', f"DATASET_SPLIT = {info['split']!r}")):
                 t = t.replace(old, new)
             f.write_text(t)
+            # the test gets the REAL first row from Prefetch and structural checks from the template's rules
+            # (explicit id from the row, choices are strings, target is a letter of one choice); no answers leak
+            row = info["example_row"]
+            idcol = next((c for c in prefetch.ID_COLUMNS if c in row), None) if pe.get("id_source") == "native" else None
+            id_check = (f"    assert s.id == {str(row[idcol])!r}\n" if idcol
+                        else f"    assert s.id == {prefetch.sha1_text(prefetch.input_text(row))!r}  # sha1 of the input text\n")
+            if cat == "A":  # choice-task checks; other templates (W6) keep their own test
+                tf = w / "tests" / f"test_{pkg}.py"
+                tf.write_text(
+                    f"from {pkg}.{pkg} import record_to_sample\n\n"
+                    f"# One real row of the dataset (from Prefetch).\nROW = {row!r}\n\n\n"
+                    "def test_record_to_sample() -> None:\n"
+                    "    s = record_to_sample(ROW)\n"
+                    + id_check +
+                    "    assert isinstance(s.input, str) and s.input\n"
+                    "    assert isinstance(s.choices, list) and len(s.choices) >= 2\n"
+                    "    assert all(isinstance(c, str) for c in s.choices)\n"
+                    "    assert s.target in \"ABCDEFGHIJ\"[: len(s.choices)]\n")
             y = w / "src" / pkg / "eval.yaml"
             y.write_text(y.read_text().replace("dataset_samples: 0 # BUILDER: set to the number of samples in the evaluated split",
                                                f"dataset_samples: {pe.get('rows', 0)}"))
@@ -213,10 +231,16 @@ def build(ctx: RunCtx, saver):  # noqa: C901
             tools = B.make_tools(wd, sandbox_runner=runner)
             thread = f"{ctx.run_id}-b{att}"
             ck = rd / "builder.sqlite"
-            res = B.run_builder(spec=spec, plan=plan, dataset_info=info, llm=ctx.chat("builder"), workdir=wd, db=ctx.db,
-                                run_id=ctx.run_id, attempt=att, checkpoint_db=ck, thread_id=thread, category=cat,
-                                max_steps=40, tools=tools, prefill=prefill, resume=has_checkpoint(ck, thread), extra=extra,
-                                feedback=s["feedback"] or None, verify_pending=runner.pending)
+            # fix rounds sample (temperature 0.5): at 0 the same failing prompt gives the same failing edit
+            llm = ctx.chat("builder", temperature=0.5 if s["feedback"] else 0.0)
+            try:
+                res = B.run_builder(spec=spec, plan=plan, dataset_info=info, llm=llm, workdir=wd, db=ctx.db,
+                                    run_id=ctx.run_id, attempt=att, checkpoint_db=ck, thread_id=thread, category=cat,
+                                    max_steps=25, tools=tools, prefill=prefill, resume=has_checkpoint(ck, thread), extra=extra,
+                                    feedback=s["feedback"] or None, verify_pending=runner.pending)
+            except Exception as e:  # a model/provider error ends this round; the Tester still judges the files (spec 6.7)
+                res = {"final": f"builder round ended by {type(e).__name__}: {str(e)[:300]}", "steps": -1, "files": []}
+                ctx.event("log", msg="builder round error", error=res["final"])
             atomic_json(rd / f"builder_{att}.json", {**res, "sandbox_calls": runner.history, "pytest_ok": runner.pytest_ok,
                                                       "eval_ok": runner.eval_ok})
 
@@ -258,8 +282,10 @@ def build(ctx: RunCtx, saver):  # noqa: C901
                     t = tester.run_tester(ctx.db, tester.TesterCtx(job=job, model=ctx.bare(ctx.targets()[0]),
                                                                    sample_ids=sample_ids(), spec=spec_t, repo=wd))
                     res.update({k: t[k] for k in ("substages", "c1", "c2", "pass", "reasons", "probe_ok")})
-                except RuntimeError as e:  # e.g. a C1 run produced no log
-                    res["reasons"] = [str(e)[:800]]
+                except RuntimeError as e:  # e.g. a C1 run produced no log because the task does not load
+                    probe = runner(f"inspect eval src/{pkg}/{pkg}.py@{pkg} --model mockllm/model --limit 2 "
+                                   "--max-retries 0 --display plain --log-dir /work/logs")
+                    res["reasons"] = [str(e)[:300], "inspect eval output: " + probe[-1500:]]
                     res["pass"] = False
             res["pass"] = bool(res["pass"] and runner.pytest_ok)
             res["feedback"] = tester_feedback(res) if not res["pass"] else ""

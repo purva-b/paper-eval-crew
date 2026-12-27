@@ -19,7 +19,7 @@ from typing import Annotated, Any, TypedDict
 from urllib.parse import urlparse
 
 import httpx
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
@@ -108,8 +108,16 @@ def make_tools(workdir: Path, doc_hosts: frozenset[str] = DOC_HOSTS,
         """Replace ONE exact occurrence of `old` with `new` in a text file inside the working directory."""
         p = safe(path)
         text = p.read_text()
+        if old == new:
+            raise ValueError("`old` and `new` are the same, so nothing would change")
+        if text.count(old) == 0:  # shortcut: 7B models mix ' and "; retry once with the other quote style
+            swap = str.maketrans("'\"", "\"'")
+            if text.count(old.translate(swap)) == 1:
+                old, new = old.translate(swap), new.translate(swap)
         if text.count(old) != 1:
-            raise ValueError(f"`old` must occur exactly once in {path}; it occurs {text.count(old)} times")
+            hint = ("Include more surrounding text so it is unique." if text.count(old) > 1
+                    else "Copy the exact text from read_file, including the quote style.")
+            raise ValueError(f"`old` must occur exactly once in {path}; it occurs {text.count(old)} times. {hint}")
         p.write_text(text.replace(old, new))
         return f"edited {path}"
 
@@ -161,6 +169,34 @@ def recover_tool_call(ai: AIMessage, names: set[str]) -> AIMessage:
 
 
 MAX_NUDGES = 3
+MAX_REPEATS = 3  # identical failing tool calls in a row before the round ends (W5, measured loops of 40 steps)
+
+
+def _key(call: dict) -> str:
+    return json.dumps([call["name"], call["args"]], sort_keys=True, default=str)
+
+
+def _same_failed_call_before(messages: list[BaseMessage], call: dict, out: str) -> bool:
+    k = _key(call)
+    for i, m in enumerate(messages[:-1]):
+        if isinstance(m, AIMessage) and m.tool_calls and _key(m.tool_calls[0]) == k:
+            nxt = messages[i + 1] if i + 1 < len(messages) else None
+            if isinstance(nxt, ToolMessage) and str(nxt.content).split("\n")[0] == out.split("\n")[0]:
+                return True
+    return False
+
+
+def _repeat_count(messages: list[BaseMessage]) -> int:
+    """How many times the last AI tool call already failed with the same first line of error."""
+    last = messages[-1]
+    k = _key(last.tool_calls[0])  # type: ignore[union-attr]
+    n = 0
+    for i, m in enumerate(messages[:-1]):
+        if isinstance(m, AIMessage) and m.tool_calls and _key(m.tool_calls[0]) == k:
+            nxt = messages[i + 1] if i + 1 < len(messages) else None
+            if isinstance(nxt, ToolMessage) and str(nxt.content).startswith("ERROR"):
+                n += 1
+    return n
 
 
 def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Connection, run_id: str,
@@ -178,6 +214,8 @@ def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Conne
     def after_agent(state: BuilderState) -> str:
         last = state["messages"][-1]
         if isinstance(last, AIMessage) and last.tool_calls:
+            if _repeat_count(state["messages"]) >= MAX_REPEATS:
+                return END  # W5: the model is stuck repeating one failing call; end this round, the Tester reports
             return "guard"
         return "nudge" if state["nudges"] < max_nudges and (unfinished() or verify_pending()) else END
 
@@ -188,7 +226,19 @@ def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Conne
                     "Reply with a tool call only (no prose): write_file with the complete new content of the next file.")
         else:
             text = verify_pending()
-        return {"nudges": state["nudges"] + 1, "messages": [HumanMessage(content=text)]}
+        msgs: list[Any] = []
+        last = state["messages"][-1]
+        if isinstance(last, AIMessage) and not last.tool_calls and last.id:
+            # W5: a reply with no tool call ('```json', a made-up '<tool_response>') is dropped, so at temperature 0
+            # the next prompt differs from the one that produced it (measured: the same 3-token reply 6 times otherwise)
+            msgs.append(RemoveMessage(id=last.id))
+        err = next((str(m.content) for m in reversed(state["messages"]) if isinstance(m, ToolMessage)), "")
+        tail = [ln for ln in err.splitlines() if ln.startswith(("E ", "FAILED", "ERROR")) or "Error" in ln][-2:]
+        text = f"Reminder {state['nudges'] + 1}. {text}"
+        if tail:
+            text += " The last tool result said: " + " | ".join(t.strip()[:300] for t in tail)
+        text += ' Answer with exactly one tool call, e.g. {"name": "read_file", "arguments": {"path": "..."}}.'
+        return {"nudges": state["nudges"] + 1, "messages": [*msgs, HumanMessage(content=text)]}
 
     def guard(state: BuilderState) -> dict[str, Any]:
         # No model call and no side effect before the log row (re-run safe, spec §6.3).
@@ -212,6 +262,9 @@ def build_graph(*, llm: Any, tools: dict[str, StructuredTool], db: sqlite3.Conne
                     out = str(tools[c["name"]].invoke(c["args"]))
                 except Exception as e:  # tool errors go back to the model, they do not crash the run
                     out = f"ERROR {type(e).__name__}: {e}"
+                if out.startswith("ERROR") and _same_failed_call_before(state["messages"], c, out):
+                    out += ("\nYou already made this exact call and got this exact error. Do NOT repeat it. "
+                            "Make a different call (for example edit_file with a longer, exact snippet, or write_file).")
             replies.append(ToolMessage(content=out, tool_call_id=c["id"], name=c["name"]))
         return {"messages": replies, "step": state["step"] + 1, "blocked": ""}
 
@@ -239,7 +292,9 @@ Rules:
 - Every reply MUST be a tool call until all files are done. Never describe what you will do; just call the tool. ONE tool call per step.
 - Start by reading the main module. Prefer edit_file(path, old, new) with a SHORT exact snippet over rewriting a file; use write_file only for a small file, and then write the COMPLETE file. The dataset constants (path, config, revision, split) may already be filled in.
 - Keep the file names. Every sample needs an explicit stable id taken from the dataset row. The Hugging Face revision must be the pinned SHA you are given.
-- Use only the dataset facts you are given; do not invent field names.
+- Use only the dataset facts you are given; do not invent field names. Look at example_row: when a field is a dict
+  (for example {"text": [...], "label": [...]}), the answer strings and letters are the lists INSIDE it.
+- Read the last line of an error (KeyError, ValueError, ...) and change the line it points at.
 - When every file in the plan is done, reply with a short plain-text summary and NO tool call."""
 
 
