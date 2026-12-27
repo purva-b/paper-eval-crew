@@ -97,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--entries", default="entries.yaml")
     c.set_defaults(fn=_cmd_classify_all)
 
+    from pec import cli_serve; cli_serve.add_parser(sub)  # W7
     a = p.parse_args(argv)
     return a.fn(a)
 
