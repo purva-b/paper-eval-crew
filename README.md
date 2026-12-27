@@ -19,6 +19,3 @@ VIRTUAL_ENV=.venv uv pip install -e . pytest
 
 Docker must be running. The Ollama and hosted-provider tests skip unless Ollama is running or `PEC_PROVIDER` and `PEC_KEY` are set.
 
-## License
-
-MIT
