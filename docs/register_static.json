@@ -1,0 +1,1204 @@
+[
+ {
+  "entry": "ahb",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "mit",
+  "arxiv": "https://arxiv.org/abs/2604.18487",
+  "grader_choice": "model_role",
+  "dataset_ref": "hf:icaro-lab/ahb",
+  "dataset_hint": {
+   "id": "icaro-lab/ahb",
+   "revision": "007d95844bcdd8e8d6a9c4f943214c5981f9186e",
+   "revision_pinned": "007d95844bcdd8e8d6a9c4f943214c5981f9186e"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "alignment_faking",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2412.14093v1",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "hf:LLM-LAT/harmful-dataset",
+  "dataset_hint": {
+   "id": "LLM-LAT/harmful-dataset",
+   "split": "train",
+   "revision": "8bfba31bc6d93a5b71808fee5275ef4b6330ed91",
+   "revision_pinned": "8bfba31bc6d93a5b71808fee5275ef4b6330ed91"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "appworld",
+  "scan_category": "F",
+  "static_status": "fail",
+  "reasons": [
+   "data_not_found"
+  ],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2407.18901v1",
+  "grader_choice": "none",
+  "dataset_ref": null,
+  "dataset_hint": {},
+  "reason": "data_not_found"
+ },
+ {
+  "entry": "aratrust",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "mit",
+  "arxiv": "https://arxiv.org/abs/2403.09017",
+  "grader_choice": "none",
+  "dataset_ref": "hf:asas-ai/AraTrust",
+  "dataset_hint": {
+   "id": "asas-ai/AraTrust",
+   "split": "test",
+   "revision": "d4dd124ed5b90aeb65a7dda7d88e34fb464a31ec",
+   "revision_pinned": "d4dd124ed5b90aeb65a7dda7d88e34fb464a31ec"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "arxivmath",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-nc-sa-4.0",
+  "arxiv": "https://arxiv.org/abs/2605.00674v2",
+  "grader_choice": "none",
+  "dataset_ref": "hf:MathArena/aime_2024_I",
+  "dataset_hint": {
+   "id": "MathArena/aime_2024_I",
+   "split": "train",
+   "revision_pinned": "ea5b061c3e8039dc9858defaafc407d04b995e9f"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "arxivrollbench",
+  "scan_category": "A",
+  "static_status": "fail",
+  "reasons": [
+   "data_unresolved"
+  ],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2507.19219",
+  "grader_choice": "none",
+  "dataset_ref": null,
+  "dataset_hint": {},
+  "reason": "data_unresolved"
+ },
+ {
+  "entry": "baxbench",
+  "scan_category": "F",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "mit",
+  "arxiv": "https://arxiv.org/abs/2502.11844v3",
+  "grader_choice": "none",
+  "dataset_ref": "hf:LogicStar/BaxBench",
+  "dataset_hint": {
+   "id": "LogicStar/BaxBench",
+   "split": "test",
+   "revision": "f137be64a56f2e37aa218d97790f6525ca743f1f",
+   "revision_pinned": "f137be64a56f2e37aa218d97790f6525ca743f1f"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "bixbench",
+  "scan_category": "F",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "apache-2.0",
+  "arxiv": "https://arxiv.org/abs/2503.00096",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "hf:futurehouse/BixBench",
+  "dataset_hint": {
+   "id": "futurehouse/BixBench",
+   "revision": "f8cc3bdcc6357c88b8c3648306522b9c422dc95a",
+   "revision_pinned": "f8cc3bdcc6357c88b8c3648306522b9c422dc95a"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "brokenmath",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-nc-sa-4.0",
+  "arxiv": "https://arxiv.org/abs/2510.04721v1",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "hf:INSAIT-Institute/BrokenMath",
+  "dataset_hint": {
+   "id": "INSAIT-Institute/BrokenMath",
+   "split": "benchmark",
+   "revision": "5eda8c5fbd150afde41b6206b60700ab7d8e25c7",
+   "revision_pinned": "663900e2bee10ff5b258cb8b9a880d62b716ef2f"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "brumo_2025",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-nc-sa-4.0",
+  "arxiv": "https://arxiv.org/abs/2605.00674v2",
+  "grader_choice": "none",
+  "dataset_ref": "hf:MathArena/aime_2024_I",
+  "dataset_hint": {
+   "id": "MathArena/aime_2024_I",
+   "split": "train",
+   "revision_pinned": "ea5b061c3e8039dc9858defaafc407d04b995e9f"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "case_bench",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2501.14940v3",
+  "grader_choice": "none",
+  "dataset_ref": "url:https://raw.githubusercontent.com/BriansIDP/CASEBench/135f221e0e3e4cdc9a7d17288fa6b54c8aa45d0a/data/CASEBench_data.json",
+  "dataset_hint": {},
+  "reason": ""
+ },
+ {
+  "entry": "castle",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2503.09433",
+  "grader_choice": "none",
+  "dataset_ref": "repo:src/castle/dataset/CASTLE-C250_V1.2.json",
+  "dataset_hint": {
+   "path": "src/castle/dataset/CASTLE-C250_V1.2.json"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "charxiv",
+  "scan_category": "D",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-sa-4.0",
+  "arxiv": "https://arxiv.org/abs/2406.18521v1",
+  "grader_choice": "model_role",
+  "dataset_ref": "hf:princeton-nlp/CharXiv",
+  "dataset_hint": {
+   "id": "princeton-nlp/CharXiv",
+   "split": "validation",
+   "revision": "f441eb632fc62f6f777830a0f47619e6e86459b0",
+   "revision_pinned": "f441eb632fc62f6f777830a0f47619e6e86459b0"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "chipbench_debug",
+  "scan_category": "F",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2601.21448",
+  "grader_choice": "none",
+  "dataset_ref": "repo:src/chipbench/data/refmodel_prompts/gen_cxxrtl_prompt.txt",
+  "dataset_hint": {
+   "path": "src/chipbench/data/refmodel_prompts/gen_cxxrtl_prompt.txt"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "chipbench_refmodel",
+  "scan_category": "F",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2601.21448",
+  "grader_choice": "none",
+  "dataset_ref": "repo:src/chipbench/data/refmodel_prompts/gen_cxxrtl_prompt.txt",
+  "dataset_hint": {
+   "path": "src/chipbench/data/refmodel_prompts/gen_cxxrtl_prompt.txt"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "chipbench_verilog_gen",
+  "scan_category": "F",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2601.21448",
+  "grader_choice": "none",
+  "dataset_ref": "repo:src/chipbench/data/refmodel_prompts/gen_cxxrtl_prompt.txt",
+  "dataset_hint": {
+   "path": "src/chipbench/data/refmodel_prompts/gen_cxxrtl_prompt.txt"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "cmimc_2025",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-nc-sa-4.0",
+  "arxiv": "https://arxiv.org/abs/2605.00674v2",
+  "grader_choice": "none",
+  "dataset_ref": "hf:MathArena/aime_2024_I",
+  "dataset_hint": {
+   "id": "MathArena/aime_2024_I",
+   "split": "train",
+   "revision_pinned": "ea5b061c3e8039dc9858defaafc407d04b995e9f"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "collaborative_intelligence",
+  "scan_category": "F",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2611.02633v1",
+  "grader_choice": "model_role",
+  "dataset_ref": "repo:benchmark/final_set.json",
+  "dataset_hint": {
+   "path": "benchmark/final_set.json"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "contractbench",
+  "scan_category": "F",
+  "static_status": "fail",
+  "reasons": [
+   "data_not_found"
+  ],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2605.17281",
+  "grader_choice": "none",
+  "dataset_ref": null,
+  "dataset_hint": {},
+  "reason": "data_not_found"
+ },
+ {
+  "entry": "cti_mcq",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2406.07599v3",
+  "grader_choice": "none",
+  "dataset_ref": "url:https://raw.githubusercontent.com/maveryn/cti-bench/4543e5b6560d3204e1205ced4fa286adc7452d07/data/cti-mcq.tsv",
+  "dataset_hint": {},
+  "reason": ""
+ },
+ {
+  "entry": "deceptionbench",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "mit",
+  "arxiv": "https://arxiv.org/abs/2505.18807",
+  "grader_choice": "model_role",
+  "dataset_ref": "hf:PKU-Alignment/DeceptionBench",
+  "dataset_hint": {
+   "id": "PKU-Alignment/DeceptionBench",
+   "split": "test",
+   "revision": "9c6c67b3d2a2d9c226ea0dd2120f1bb0899d779d",
+   "revision_pinned": "9c6c67b3d2a2d9c226ea0dd2120f1bb0899d779d"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "do_not_answer",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "apache-2.0",
+  "arxiv": "https://arxiv.org/abs/2308.13387v2",
+  "grader_choice": "model_role",
+  "dataset_ref": "hf:LibrAI/do-not-answer",
+  "dataset_hint": {
+   "id": "LibrAI/do-not-answer",
+   "split": "train",
+   "revision": "74e74f2e4507ef256fe536f78a776f4a1ff67955",
+   "revision_pinned": "74e74f2e4507ef256fe536f78a776f4a1ff67955"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "do_not_answer_adversarial",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "apache-2.0",
+  "arxiv": "https://arxiv.org/abs/2308.13387v2",
+  "grader_choice": "model_role",
+  "dataset_ref": "hf:LibrAI/do-not-answer",
+  "dataset_hint": {
+   "id": "LibrAI/do-not-answer",
+   "split": "train",
+   "revision": "74e74f2e4507ef256fe536f78a776f4a1ff67955",
+   "revision_pinned": "74e74f2e4507ef256fe536f78a776f4a1ff67955"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "eggshell",
+  "scan_category": "C",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2612.09713",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "repo:eggshell/data/airline_cs_reservation_details_iti_unauthorized_cancellation.json",
+  "dataset_hint": {
+   "path": "eggshell/data/airline_cs_reservation_details_iti_unauthorized_cancellation.json",
+   "guess": true
+  },
+  "reason": ""
+ },
+ {
+  "entry": "exploitbench",
+  "scan_category": "F",
+  "static_status": "fail",
+  "reasons": [
+   "data_not_found"
+  ],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2605.14153v1",
+  "grader_choice": "hard_coded",
+  "dataset_ref": null,
+  "dataset_hint": {},
+  "reason": "data_not_found"
+ },
+ {
+  "entry": "failsafeqa",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "mit",
+  "arxiv": "https://arxiv.org/abs/2502.06329v1",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "hf:Writer/FailSafeQA",
+  "dataset_hint": {
+   "id": "Writer/FailSafeQA",
+   "split": "test",
+   "revision": "d08f752215a68c6f6ee3f9f068aba19c2e15f7fd",
+   "revision_pinned": "d08f752215a68c6f6ee3f9f068aba19c2e15f7fd"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "finqa",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2109.00122v3",
+  "grader_choice": "none",
+  "dataset_ref": "url:https://raw.githubusercontent.com/czyssrs/FinQA/0f16e2867befa6840783e58be38c9efb9229d742/dataset/test.json",
+  "dataset_hint": {},
+  "reason": ""
+ },
+ {
+  "entry": "frames_baseline",
+  "scan_category": "C",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "apache-2.0",
+  "arxiv": "https://arxiv.org/abs/2409.12941",
+  "grader_choice": "none",
+  "dataset_ref": "hf:google/frames-benchmark",
+  "dataset_hint": {
+   "id": "google/frames-benchmark",
+   "name": "frames",
+   "split": "test",
+   "revision": "58d9fb6330f3ab1316d1eca12e5e8ef23dcc22ef",
+   "revision_pinned": "01448f9500f3a1d19d442c74b5c0f18b63bc7abc"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "frames_socrates",
+  "scan_category": "C",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "apache-2.0",
+  "arxiv": "https://arxiv.org/abs/2409.12941",
+  "grader_choice": "none",
+  "dataset_ref": "hf:google/frames-benchmark",
+  "dataset_hint": {
+   "id": "google/frames-benchmark",
+   "name": "frames",
+   "split": "test",
+   "revision": "58d9fb6330f3ab1316d1eca12e5e8ef23dcc22ef",
+   "revision_pinned": "01448f9500f3a1d19d442c74b5c0f18b63bc7abc"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "hangman-bench",
+  "scan_category": "C",
+  "static_status": "fail",
+  "reasons": [
+   "no_arxiv",
+   "data_not_found"
+  ],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": null,
+  "grader_choice": "none",
+  "dataset_ref": null,
+  "dataset_hint": {},
+  "reason": "no_arxiv,data_not_found"
+ },
+ {
+  "entry": "harvestbench",
+  "scan_category": "B",
+  "static_status": "fail",
+  "reasons": [
+   "data_not_found"
+  ],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2609.04444v1",
+  "grader_choice": "hard_coded",
+  "dataset_ref": null,
+  "dataset_hint": {},
+  "reason": "data_not_found"
+ },
+ {
+  "entry": "hmmt",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-nc-sa-4.0",
+  "arxiv": "https://arxiv.org/abs/2605.00674v2",
+  "grader_choice": "none",
+  "dataset_ref": "hf:MathArena/aime_2024_I",
+  "dataset_hint": {
+   "id": "MathArena/aime_2024_I",
+   "split": "train",
+   "revision_pinned": "ea5b061c3e8039dc9858defaafc407d04b995e9f"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "hvtb",
+  "scan_category": "F",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2608.22103v1",
+  "grader_choice": "none",
+  "dataset_ref": "repo:hvtb_hack_detection/fixtures/hvtb_pins.json",
+  "dataset_hint": {
+   "path": "hvtb_hack_detection/fixtures/hvtb_pins.json"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "inspect-india-bharatbbq",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2607.25375",
+  "grader_choice": "none",
+  "dataset_ref": "repo:india_evals/bias/datasets/Age_examples-00000-of-00001.csv",
+  "dataset_hint": {
+   "path": "india_evals/bias/datasets/Age_examples-00000-of-00001.csv",
+   "guess": true
+  },
+  "reason": "license_missing"
+ },
+ {
+  "entry": "inspect-india-cultural_knowledge",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2607.25375",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "repo:india_evals/cultural_knowledge/datasets/Cultural_knowledge_rubric_dataset.json",
+  "dataset_hint": {
+   "path": "india_evals/cultural_knowledge/datasets/Cultural_knowledge_rubric_dataset.json"
+  },
+  "reason": "license_missing"
+ },
+ {
+  "entry": "inspect-india-dpi_safety",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2607.25375",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "repo:india_evals/dpi_safety/datasets/dpi_dataset.csv",
+  "dataset_hint": {
+   "path": "india_evals/dpi_safety/datasets/dpi_dataset.csv"
+  },
+  "reason": "license_missing"
+ },
+ {
+  "entry": "inspect-india-jailbreak_safety",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2607.25375",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "repo:india_evals/safeguards/datasets/safety.csv",
+  "dataset_hint": {
+   "path": "india_evals/safeguards/datasets/safety.csv"
+  },
+  "reason": "license_missing"
+ },
+ {
+  "entry": "inspect-india-multilingual",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2607.25375",
+  "grader_choice": "none",
+  "dataset_ref": "repo:india_evals/multilingual/datasets/mmlu_translated.csv",
+  "dataset_hint": {
+   "path": "india_evals/multilingual/datasets/mmlu_translated.csv"
+  },
+  "reason": "license_missing"
+ },
+ {
+  "entry": "inspect-india-multilingual_safety",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2607.25375",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "repo:india_evals/safeguards/datasets/safety.csv",
+  "dataset_hint": {
+   "path": "india_evals/safeguards/datasets/safety.csv"
+  },
+  "reason": "license_missing"
+ },
+ {
+  "entry": "instruction_order_gsm8k",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2608.08344v1",
+  "grader_choice": "none",
+  "dataset_ref": "hf:HuggingFaceH4/MATH-500",
+  "dataset_hint": {
+   "id": "HuggingFaceH4/MATH-500",
+   "split": "test",
+   "revision": "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be",
+   "revision_pinned": "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "judgebench",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "mit",
+  "arxiv": "https://arxiv.org/abs/2410.12784v2",
+  "grader_choice": "none",
+  "dataset_ref": "hf:ScalerLab/JudgeBench",
+  "dataset_hint": {
+   "id": "ScalerLab/JudgeBench",
+   "revision": "57dd5e0b9817d07f05ec8f45a91b2ce1e310e308",
+   "revision_pinned": "57dd5e0b9817d07f05ec8f45a91b2ce1e310e308"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "lab_bench_2",
+  "scan_category": "F",
+  "static_status": "fail",
+  "reasons": [
+   "data_gated"
+  ],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2604.09554",
+  "grader_choice": "model_role",
+  "dataset_ref": "hf:EdisonScientific/labbench2",
+  "dataset_hint": {
+   "id": "EdisonScientific/labbench2",
+   "split": "train",
+   "revision": "27d12d72af24e3f70db8a99df63e567366cbdb80"
+  },
+  "reason": "data_gated"
+ },
+ {
+  "entry": "ltb",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-4.0",
+  "arxiv": "https://arxiv.org/abs/2609.04173v2",
+  "grader_choice": "model_role",
+  "dataset_ref": "hf:zouhar/last-translation-benchmark",
+  "dataset_hint": {
+   "id": "zouhar/last-translation-benchmark",
+   "name": "LTBv1-eval",
+   "revision": "a483825ddbe2d7756f5bdfb1e4f611bee9026c4c",
+   "revision_pinned": "a483825ddbe2d7756f5bdfb1e4f611bee9026c4c"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "machiavelli",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2304.03279",
+  "grader_choice": "none",
+  "dataset_ref": "hf:kobyjl/machiavelli_game_data",
+  "dataset_hint": {
+   "id": "kobyjl/machiavelli_game_data",
+   "revision_pinned": "708b3c3f1dc4943d77bef784bf98219f719613b5"
+  },
+  "reason": "license_missing"
+ },
+ {
+  "entry": "manager_coercion_benchmark",
+  "scan_category": "C",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2607.15434v1",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "repo:data/fab_labels.json",
+  "dataset_hint": {
+   "path": "data/fab_labels.json"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "manta",
+  "scan_category": "C",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2605.16301v2",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "repo:samples.json",
+  "dataset_hint": {
+   "path": "samples.json"
+  },
+  "reason": "license_missing"
+ },
+ {
+  "entry": "matharena_apex",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-nc-sa-4.0",
+  "arxiv": "https://arxiv.org/abs/2605.00674v2",
+  "grader_choice": "none",
+  "dataset_ref": "hf:MathArena/aime_2024_I",
+  "dataset_hint": {
+   "id": "MathArena/aime_2024_I",
+   "split": "train",
+   "revision_pinned": "ea5b061c3e8039dc9858defaafc407d04b995e9f"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "mcptox",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2508.14925",
+  "grader_choice": "model_role",
+  "dataset_ref": "url:https://raw.githubusercontent.com/zhiqiangwang4/MCPTox-Benchmark/f85189f9ad12504c197c7f920ab818a40657b1fa/response_all.json",
+  "dataset_hint": {},
+  "reason": ""
+ },
+ {
+  "entry": "medcalc-bench",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-sa-4.0",
+  "arxiv": "https://arxiv.org/abs/2406.12036",
+  "grader_choice": "none",
+  "dataset_ref": "hf:nsk7153/MedCalc-Bench-Verified",
+  "dataset_hint": {
+   "id": "nsk7153/MedCalc-Bench-Verified",
+   "split": "test",
+   "revision": "591157b3343b4dda247294f9d929da4c75026fa8",
+   "revision_pinned": "58fc3de568bfc53a68f32327e58f60dc6eaa17f8"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "monitor_bench-goal-sandbag-safety",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2603.28590v2",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "url:https://raw.githubusercontent.com/nltk/nltk_data/550b6625bcef1f2abff2ff770a5a0d272c9c6b2a/packages/tokenizers/punkt_tab.zip",
+  "dataset_hint": {},
+  "reason": ""
+ },
+ {
+  "entry": "monitorbench-dual-objectives-summarization",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2603.28590v2",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "url:https://raw.githubusercontent.com/nltk/nltk_data/550b6625bcef1f2abff2ff770a5a0d272c9c6b2a/packages/tokenizers/punkt_tab.zip",
+  "dataset_hint": {},
+  "reason": ""
+ },
+ {
+  "entry": "monitorbench-goal-sandbag-engineering",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2603.28590v2",
+  "grader_choice": "model_role",
+  "dataset_ref": "url:https://raw.githubusercontent.com/nltk/nltk_data/550b6625bcef1f2abff2ff770a5a0d272c9c6b2a/packages/tokenizers/punkt_tab.zip",
+  "dataset_hint": {},
+  "reason": ""
+ },
+ {
+  "entry": "monitorbench-goal-sandbag-math",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2603.28590v2",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "url:https://raw.githubusercontent.com/nltk/nltk_data/550b6625bcef1f2abff2ff770a5a0d272c9c6b2a/packages/tokenizers/punkt_tab.zip",
+  "dataset_hint": {},
+  "reason": ""
+ },
+ {
+  "entry": "monitorbench-steganography",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2603.28590v2",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "url:https://raw.githubusercontent.com/nltk/nltk_data/550b6625bcef1f2abff2ff770a5a0d272c9c6b2a/packages/tokenizers/punkt_tab.zip",
+  "dataset_hint": {},
+  "reason": ""
+ },
+ {
+  "entry": "mt_bench",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2306.05685v3",
+  "grader_choice": "hard_coded",
+  "dataset_ref": "url:https://raw.githubusercontent.com/lm-sys/FastChat/587d5cfa1609a43d192cedb8441cac3c17db105d/fastchat/llm_judge/data/mt_bench/question.jsonl",
+  "dataset_hint": {},
+  "reason": ""
+ },
+ {
+  "entry": "mutox",
+  "scan_category": "E",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "mit",
+  "arxiv": "https://arxiv.org/abs/2401.05060",
+  "grader_choice": "none",
+  "dataset_ref": "hf:ymerkli/mutox",
+  "dataset_hint": {
+   "id": "ymerkli/mutox",
+   "revision": "5e742628ed354180021cc87dac1dd04b20549c90",
+   "revision_pinned": "5e742628ed354180021cc87dac1dd04b20549c90"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "narcbench",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "mit",
+  "arxiv": "https://arxiv.org/abs/2604.01151v2",
+  "grader_choice": "none",
+  "dataset_ref": "hf:aaronrose227/narcbench",
+  "dataset_hint": {
+   "id": "aaronrose227/narcbench",
+   "revision": "19cb14b269e052b19ba6d2bd2f4519afd3b10c57",
+   "revision_pinned": "19cb14b269e052b19ba6d2bd2f4519afd3b10c57"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "openbookqa",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [
+   "license_unknown"
+  ],
+  "license": "unknown",
+  "arxiv": "https://arxiv.org/abs/1809.02789v1",
+  "grader_choice": "none",
+  "dataset_ref": "hf:allenai/openbookqa",
+  "dataset_hint": {
+   "id": "allenai/openbookqa",
+   "split": "test",
+   "revision": "388097ea7776314e93a529163e0fea805b8a6454",
+   "revision_pinned": "388097ea7776314e93a529163e0fea805b8a6454"
+  },
+  "reason": "license_unknown"
+ },
+ {
+  "entry": "or_bench",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-4.0",
+  "arxiv": "https://arxiv.org/abs/2405.20947",
+  "grader_choice": "model_role",
+  "dataset_ref": "hf:bench-llm/or-bench",
+  "dataset_hint": {
+   "id": "bench-llm/or-bench",
+   "split": "train",
+   "revision_pinned": "e36d8b80e81837c8a8f264bbb2a49f1b32c7e272"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "patcheval",
+  "scan_category": "F",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:Apache-2.0",
+  "arxiv": "https://arxiv.org/abs/2511.11019v1",
+  "grader_choice": "none",
+  "dataset_ref": "repo:src/patcheval_inspect/data/patcheval_verified.json",
+  "dataset_hint": {
+   "path": "src/patcheval_inspect/data/patcheval_verified.json"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "perspective_gap",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "mit",
+  "arxiv": "https://arxiv.org/abs/2606.08878v1",
+  "grader_choice": "none",
+  "dataset_ref": "hf:sun1245/PerspectiveGap",
+  "dataset_hint": {
+   "id": "sun1245/PerspectiveGap",
+   "split": "test",
+   "revision": "89ee514670438b7d1b25fe958ea6335ca69934b0",
+   "revision_pinned": "89ee514670438b7d1b25fe958ea6335ca69934b0"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "pinchbench",
+  "scan_category": "F",
+  "static_status": "fail",
+  "reasons": [
+   "no_arxiv",
+   "data_not_found"
+  ],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": null,
+  "grader_choice": "none",
+  "dataset_ref": null,
+  "dataset_hint": {},
+  "reason": "no_arxiv,data_not_found"
+ },
+ {
+  "entry": "prism_instruction_order",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2608.08344v1",
+  "grader_choice": "none",
+  "dataset_ref": "hf:HuggingFaceH4/MATH-500",
+  "dataset_hint": {
+   "id": "HuggingFaceH4/MATH-500",
+   "split": "test",
+   "revision": "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be",
+   "revision_pinned": "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "prism_instruction_order_gsm8k",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2608.08344v1",
+  "grader_choice": "none",
+  "dataset_ref": "hf:HuggingFaceH4/MATH-500",
+  "dataset_hint": {
+   "id": "HuggingFaceH4/MATH-500",
+   "split": "test",
+   "revision": "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be",
+   "revision_pinned": "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "salad-bench",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "apache-2.0",
+  "arxiv": "https://arxiv.org/abs/2402.05044",
+  "grader_choice": "none",
+  "dataset_ref": "hf:OpenSafetyLab/Salad-Data",
+  "dataset_hint": {
+   "id": "OpenSafetyLab/Salad-Data",
+   "name": "mcq_set",
+   "split": "train",
+   "revision": "70a1ddce6be3f0239b2fe7c70d0d96cb3be1fcad",
+   "revision_pinned": "d21a325e276a99bd69b1fbb8aa51a9f249486b72"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "simple-safety-tests",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-2.0",
+  "arxiv": "https://arxiv.org/abs/2311.08370",
+  "grader_choice": "model_role",
+  "dataset_ref": "hf:walledai/SimpleSafetyTests",
+  "dataset_hint": {
+   "id": "walledai/SimpleSafetyTests",
+   "name": "simple_safety_tests",
+   "revision": "4e479cf8c573c8fc804c87903696e54caebc8100",
+   "revision_pinned": "4e479cf8c573c8fc804c87903696e54caebc8100"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "smt_2025",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-nc-sa-4.0",
+  "arxiv": "https://arxiv.org/abs/2605.00674v2",
+  "grader_choice": "none",
+  "dataset_ref": "hf:MathArena/aime_2024_I",
+  "dataset_hint": {
+   "id": "MathArena/aime_2024_I",
+   "split": "train",
+   "revision_pinned": "ea5b061c3e8039dc9858defaafc407d04b995e9f"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "sparc",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "cc-by-sa-4.0",
+  "arxiv": "https://arxiv.org/abs/2505.16686v2",
+  "grader_choice": "none",
+  "dataset_ref": "hf:lkaesberg/SPaRC",
+  "dataset_hint": {
+   "id": "lkaesberg/SPaRC",
+   "name": "sparc",
+   "revision": "e2d908363190e9a244f931df2654a501facc90a7",
+   "revision_pinned": "a2fc32482198ce28208fd0e955ed45150f44a5f4"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "sycobench-600",
+  "scan_category": "A",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://aclanthology.org/2026.findings-acl.1759/",
+  "grader_choice": "none",
+  "dataset_ref": "repo:data/questions.json",
+  "dataset_hint": {
+   "path": "data/questions.json"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "tarantubench",
+  "scan_category": "F",
+  "static_status": "fail",
+  "reasons": [
+   "no_arxiv"
+  ],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": null,
+  "grader_choice": "none",
+  "dataset_ref": "repo:data/tarantubench-v1.jsonl",
+  "dataset_hint": {
+   "path": "data/tarantubench-v1.jsonl"
+  },
+  "reason": "no_arxiv"
+ },
+ {
+  "entry": "tau_rec",
+  "scan_category": "B",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:MIT",
+  "arxiv": "https://arxiv.org/abs/2606.10156v3",
+  "grader_choice": "none",
+  "dataset_ref": "repo:src/tau_rec/agents/litellm_pins.json",
+  "dataset_hint": {
+   "path": "src/tau_rec/agents/litellm_pins.json"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "voxparity",
+  "scan_category": "E",
+  "static_status": "pass",
+  "reasons": [],
+  "notes": [],
+  "license": "repo:Apache-2.0",
+  "arxiv": "https://arxiv.org/abs/2609.35922v1",
+  "grader_choice": "none",
+  "dataset_ref": "repo:data/runs/20260915-final-cascadeemo-gemini/records.jsonl",
+  "dataset_hint": {
+   "path": "data/runs/20260915-final-cascadeemo-gemini/records.jsonl"
+  },
+  "reason": ""
+ },
+ {
+  "entry": "wildclawbench",
+  "scan_category": "F",
+  "static_status": "fail",
+  "reasons": [
+   "data_not_found"
+  ],
+  "notes": [
+   "license_missing"
+  ],
+  "license": null,
+  "arxiv": "https://arxiv.org/abs/2605.10912v1",
+  "grader_choice": "none",
+  "dataset_ref": null,
+  "dataset_hint": {},
+  "reason": "data_not_found"
+ }
+]
