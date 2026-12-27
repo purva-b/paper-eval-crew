@@ -168,8 +168,9 @@ def run_tester(db: sqlite3.Connection, ctx: TesterCtx) -> dict:
     # null first: its log supplies the targets for the shuffle map
     for mode in ("null", "oracle"):
         c1_runs[mode] = _c1_run(db, job, mode, ids, ctx.model)
+    # targets come from the oracle run's samples (every sample, errored or not, carries its target)
     targets = {i: s["target"] if isinstance(s["target"], str) else s["target"][0]
-               for i, s in c1_runs["null"]["samples"].items()}
+               for i, s in c1_runs["oracle"]["samples"].items() if s["target"] not in ("", [])}
     map_path = job.workdir / "c1_map.json"
     atomic_json(map_path, validity.shuffle_map(targets))
     job.env = {**job.env, "PEC_C1_MAP": "/work/c1_map.json"}
@@ -181,6 +182,9 @@ def run_tester(db: sqlite3.Connection, ctx: TesterCtx) -> dict:
         answer_format=ctx.spec["answer_format"], empty_answer_ok=bool(ctx.spec.get("empty_answer_ok")),
         null=c1_runs["null"]["score"], shuffled=c1_runs["shuffled"]["score"], oracle=c1_runs["oracle"]["score"],
         chance=validity.chance_rate(list(targets.values())))
+    errored = {m: sum(1 for x in r["samples"].values() if x["error"]) for m, r in c1_runs.items()}
+    if any(errored.values()):  # an errored C1 sample is not evidence; fail instead of counting it wrong
+        c1 = {**c1, "pass": False, "reasons": c1["reasons"] + [f"c1_{m}: {n} errored samples" for m, n in errored.items() if n]}
     out["c1"] = c1
     out["c2"] = validity.check_c2(ctx.repo) if ctx.repo else {"pass": None, "skipped": True}
     out["pass"] = bool(out["probe_ok"] and c1["pass"] and out["c2"]["pass"] is not False)
@@ -194,7 +198,7 @@ def run_tester(db: sqlite3.Connection, ctx: TesterCtx) -> dict:
 
 def _c1_run(db, job: EvalJob, mode: str, ids: list[str], model: str) -> dict:
     r = run_eval_substage(db, job, f"c1_{mode}", model="mockllm/model", sample_ids=ids,
-                          solver="/pec_checks/c1_solvers.py@c1", solver_args={"mode": mode},
+                          solver="/pec_checks/c1_solvers.py@c1", solver_args={"mode": "empty" if mode == "null" else mode},
                           )
     if not r.get("log_path"):
         raise RuntimeError(f"C1 {mode} run produced no log: {r.get('stderr_tail')}")

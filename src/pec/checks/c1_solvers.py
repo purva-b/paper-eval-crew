@@ -23,13 +23,15 @@ def _fake_generate(text: str):
 
 
 @solver
-def c1(mode: str = "null", map_file: str | None = None):
+def c1(mode: str = "empty", map_file: str | None = None):
     """mode: oracle (answer = target), null (empty answer), shuffled (target of another sample,
     looked up in map_file: {sample_id: target_text})."""
+    if mode is None or mode == "null":  # "-S mode=null" is parsed as YAML null
+        mode = "empty"
     shuffle_map = json.load(open(map_file or os.environ["PEC_C1_MAP"])) if mode == "shuffled" else {}
 
     async def solve(state, generate):
-        if mode == "null":
+        if mode == "empty":
             answer = ""
         elif mode == "oracle":
             answer = state.target.text

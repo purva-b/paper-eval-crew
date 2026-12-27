@@ -8,3 +8,4 @@ pyyaml
 openai  # Inspect's openai-api provider, used to reach the proxy
 pytest
 tiktoken  # encodings are baked into the image (no internet in the sandbox)
+inspect-evals-utils
