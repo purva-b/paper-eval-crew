@@ -1,0 +1,8 @@
+{
+  "category": "D",
+  "entry": "charxiv",
+  "eval_name": "charxiv",
+  "description": "CharXiv: chart understanding from images; a grader model checks each answer (reasoning questions only in this example).",
+  "register_commit": "317e4ff4335d7d4242d8e3c803898b7345973bd2",
+  "data": {"hf_id": "princeton-nlp/CharXiv", "revision": "f441eb632fc62f6f777830a0f47619e6e86459b0", "split": "validation"}
+}

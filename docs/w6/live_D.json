@@ -1,0 +1,83 @@
+{
+ "category": "D",
+ "entry": "charxiv",
+ "target": "qwen2.5vl:3b",
+ "grader": "qwen2.5-coder:7b",
+ "limit": 5,
+ "pytest": {
+  "exit": 0,
+  "seconds": 5.3,
+  "tail": [
+   "...                                                                      [100%]",
+   "3 passed in 3.87s"
+  ]
+ },
+ "inspect": {
+  "exit": 0,
+  "seconds": 50.0,
+  "tail": [
+   "generate     | Steps:   2/5  40% | Samples:   2/  5 | accuracy: 0.00 | openai-api/pec/qwen2.5vl:3b:  1/20, openai-api/pec/qwen2.5-coder:7b:  2/20 | HTTP retries: 0",
+   "generate     | Steps:   3/5  60% | Samples:   3/  5 | accuracy: 0.50 | openai-api/pec/qwen2.5vl:3b:  0/20, openai-api/pec/qwen2.5-coder:7b:  2/20 | HTTP retries: 0",
+   "generate     | Steps:   5/5 100% | Samples:   5/  5 | accuracy: 0.50 | openai-api/pec/qwen2.5vl:3b:  0/20, openai-api/pec/qwen2.5-coder:7b:  0/20 | HTTP retries: 0",
+   "",
+   "---------------------------------------------------------                      ",
+   "charxiv (5 samples): openai-api/pec/qwen2.5vl:3b                               ",
+   "max_retries: 0, log_images: False, dataset: princeton-nlp/CharXiv              ",
+   "total time:                      0:00:45                                       ",
+   "openai-api/pec/qwen2.5vl:3b      5,996 tokens [I: 5,753, CW: 0, CR: 60, O: 183]",
+   "openai-api/pec/qwen2.5-coder:7b  995 tokens [I: 699, CW: 0, CR: 91, O: 205]    ",
+   "grader (role)        995 tokens [I: 699, CW: 0, CR: 91, O: 205]                ",
+   "model_graded_qa                                                                ",
+   "accuracy         0.500                                                         ",
+   "stderr           0.289                                                         ",
+   "Log: ../out/logs/2026-12-27T20-23-37-00-00_charxiv_SL8nZxFauPuzQyhKgDCo5m.eval ",
+   "---------------------------------------------------------                      ",
+   "                                                                               ",
+   "Using the latest cached version of the dataset since princeton-nlp/CharXiv couldn't be found on the Hugging Face Hub (offline mode is enabled).",
+   "Found the latest cached dataset configuration 'default' at /tmp/hfds/princeton-nlp___char_xiv/default/0.0.0/f441eb632fc62f6f777830a0f47619e6e86459b0 (last modified on Sun Dec 27 20:23:33 2026).",
+   "",
+   "Saving the dataset (0/1 shards):   0%|          | 0/1000 [00:00<?, ? examples/s]",
+   "Saving the dataset (0/1 shards): 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 1000/1000 [00:00<00:00, 2323.11 examples/s]",
+   "Saving the dataset (1/1 shards): 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 1000/1000 [00:00<00:00, 2323.11 examples/s]",
+   "Saving the dataset (1/1 shards): 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 1000/1000 [00:00<00:00, 2321.68 examples/s]",
+   "Monitor from another shell: inspect ctl task list   (inspect ctl --help)"
+  ]
+ },
+ "proxy": {
+  "calls": 10,
+  "ok": 10,
+  "tokens": 6991,
+  "denied": 0
+ },
+ "log": {
+  "status": "success",
+  "samples": 5,
+  "scores": {
+   "model_graded_qa": {
+    "accuracy": 0.5,
+    "stderr": 0.2887
+   }
+  },
+  "sample_errors": [],
+  "stats": {
+   "openai-api/pec/qwen2.5vl:3b": {
+    "input_tokens": 5753,
+    "output_tokens": 183,
+    "total_tokens": 5996,
+    "input_tokens_cache_write": null,
+    "input_tokens_cache_read": 60,
+    "reasoning_tokens": null,
+    "total_cost": null
+   },
+   "openai-api/pec/qwen2.5-coder:7b": {
+    "input_tokens": 699,
+    "output_tokens": 205,
+    "total_tokens": 995,
+    "input_tokens_cache_write": null,
+    "input_tokens_cache_read": 91,
+    "reasoning_tokens": null,
+    "total_cost": null
+   }
+  }
+ }
+}

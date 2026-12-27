@@ -1,0 +1,10 @@
+# Category E sandbox image (spec 7.0, 11.7): audio input. Audio is read as bytes (`Audio(decode=False)`), so no torch or ffmpeg is installed.
+# inspect_evals is deliberately NOT here, so the Builder cannot read existing implementations.
+inspect_ai==0.3.298
+inspect-evals-utils[huggingface]==0.3.0
+datasets>=4.8.5
+huggingface_hub>=1.2.0
+pyyaml
+openai  # Inspect's openai-api provider, used to reach the proxy
+pytest
+tiktoken  # encodings are baked into the image (no internet in the sandbox)

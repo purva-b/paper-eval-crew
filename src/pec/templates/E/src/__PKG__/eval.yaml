@@ -1,0 +1,10 @@
+title: "__EVAL__"
+description: |
+  __DESC__
+group: Multimodal
+contributors:
+  - pec
+version: "1-E"
+tasks:
+  - name: __PKG__
+    dataset_samples: 0 # BUILDER: set to the number of samples in the evaluated split
