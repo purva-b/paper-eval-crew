@@ -97,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--entries", default="entries.yaml")
     c.set_defaults(fn=_cmd_classify_all)
 
+    from pec import cli_batch; cli_batch.register(sub)  # noqa: E702  W8: batch, report, export, import, doctor
+
     a = p.parse_args(argv)
     return a.fn(a)
 
