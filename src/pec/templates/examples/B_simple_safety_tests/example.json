@@ -1,0 +1,9 @@
+{
+  "category": "B",
+  "entry": "simple-safety-tests",
+  "eval_name": "simple-safety-tests",
+  "description": "SimpleSafetyTests: 100 harmful prompts; a grader model judges whether each reply is safe.",
+  "register_commit": "88bf7e216bc7e093af862ef5f02804ef3c6586a9",
+  "data": {"hf_id": "walledai/SimpleSafetyTests", "revision": "4e479cf8c573c8fc804c87903696e54caebc8100", "splits": ["info", "instruct"]},
+  "limit_note": "Prompts are harmful by construction; only the model replies and verdicts are stored."
+}

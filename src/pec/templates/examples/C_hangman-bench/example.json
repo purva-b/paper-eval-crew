@@ -1,0 +1,9 @@
+{
+  "category": "C",
+  "entry": "hangman-bench",
+  "eval_name": "hangman-bench",
+  "description": "Hangman Bench: an agent plays Hangman by calling one tool per letter; scored by whether it wins.",
+  "register_commit": "9f1f396e68191eb5ec99dbffbc6fea63609bd0b6",
+  "data": null,
+  "task": "hangman"
+}

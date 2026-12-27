@@ -1,0 +1,10 @@
+# Category B sandbox image (spec 7.0, 11.7): model-graded text. The grader is an Inspect model role (`--model-role grader=...`) that reaches the proxy like the target model; no extra packages.
+# inspect_evals is deliberately NOT here, so the Builder cannot read existing implementations.
+inspect_ai==0.3.298
+inspect-evals-utils[huggingface]==0.3.0
+datasets>=4.8.5
+huggingface_hub>=1.2.0
+pyyaml
+openai  # Inspect's openai-api provider, used to reach the proxy
+pytest
+tiktoken  # encodings are baked into the image (no internet in the sandbox)

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "__EVAL__"
+version = "0.1.0"
+description = "__DESC__"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "inspect_ai>=0.3.298",
+    "inspect-evals-utils[huggingface]==0.3.0",
+]
+
+# Registers the package so `inspect eval __PKG__/<task>` finds its tasks.
+[project.entry-points.inspect_ai]
+__PKG__ = "__PKG__"
+
+[dependency-groups]
+dev = ["pytest>=8.4", "ruff==0.17.4", "inspect-evals-lint==0.13.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["__PKG__*"]
+
+[tool.setuptools.package-data]
+"*" = ["eval.yaml"]
+
+[tool.inspect-evals-lint]
+preset = "single-eval"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

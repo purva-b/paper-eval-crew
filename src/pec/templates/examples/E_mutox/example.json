@@ -1,0 +1,8 @@
+{
+  "category": "E",
+  "entry": "mutox",
+  "eval_name": "mutox",
+  "description": "MuTox: does a short English speech clip contain toxicity? Scored Yes/No by code.",
+  "register_commit": "b5913be2e31f41563c761f86864f124ace5e1a78",
+  "data": {"files": "mutox"}
+}
