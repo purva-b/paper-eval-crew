@@ -48,7 +48,7 @@ def stack():
         "-p", f"127.0.0.1:{PUBLISHED_PORT}:8080",
         "-v", f"{HERE / 'proxy.py'}:/app/proxy.py:ro",
         "-e", f"PEC_SECRET={SECRET}",
-        "-e", f"UPSTREAM=http://host.docker.internal:{UPSTREAM_PORT}",
+        "-e", f"UPSTREAM=http://host.docker.internal:{UPSTREAM_PORT}/v1",
         "-e", f"UPSTREAM_KEY={REAL_KEY}",
         "-e", "ALLOWED_MODELS=free-model-a",
         IMAGE, "python", "/app/proxy.py",

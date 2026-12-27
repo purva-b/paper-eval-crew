@@ -49,7 +49,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._deny(400, "bad_json")
         if model is not None and ALLOWED_MODELS and model not in ALLOWED_MODELS:
             return self._deny(403, "model_not_allowed")  # rule R7
-        req = urllib.request.Request(UPSTREAM + self.path, data=body, method=self.command)
+        if not self.path.startswith("/v1/"):
+            return self._deny(404, "unknown_path")
+        # UPSTREAM is the provider's OpenAI-compatible base URL, e.g.
+        # https://api.groq.com/openai/v1 or .../v1beta/openai (Gemini).
+        req = urllib.request.Request(UPSTREAM + self.path[len("/v1"):], data=body, method=self.command)
         req.add_header("Content-Type", "application/json")
         if UPSTREAM_KEY:
             req.add_header("Authorization", f"Bearer {UPSTREAM_KEY}")

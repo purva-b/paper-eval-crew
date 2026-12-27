@@ -51,7 +51,7 @@ def stack():
         "run", "-d", "--name", PROXY, "--network", EGRESS, *linux_args,
         "-v", f"{HERE}/proxy.py:/app/proxy.py:ro",
         "-e", f"PEC_SECRET={SECRET}",
-        "-e", "UPSTREAM=http://host.docker.internal:11434",
+        "-e", "UPSTREAM=http://host.docker.internal:11434/v1",
         "-e", f"ALLOWED_MODELS={MODEL}",
         IMAGE, "python", "/app/proxy.py",
     )
