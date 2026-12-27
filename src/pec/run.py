@@ -286,6 +286,11 @@ class RunCtx:
             self.append_proxy_log(self.stack.proxy_log())
             self.stack.stop()
             self.stack = None
+        self.add_wall()
+
+    def add_wall(self) -> None:
+        """Add the time since the last call to wall.json (called after every stage, so a kill loses at most the
+        time inside the stage it interrupted)."""
         wall = self.run_dir / "wall.json"
         prev = json.loads(wall.read_text())["seconds"] if wall.exists() else 0.0
         atomic_json(wall, {"seconds": round(prev + time.time() - self.t0, 1)})
@@ -332,6 +337,7 @@ class RunCtx:
             self.db.execute("UPDATE stages SET status='done', ended_at=?, tokens=? WHERE run_id=? AND stage=? AND attempt=?",
                             (now(), tok, self.run_id, name, attempt))
         self.event("node_end", node=name, attempt=attempt, tokens=tok)
+        self.add_wall()
         return result
 
 
@@ -404,22 +410,23 @@ def execute(run_id: str, db_path: str) -> None:
     try:
         # containers of runs that are not live (spec 6.4). Assumes one run store per Docker name prefix.
         from pec import sandbox
-        sweep_orphans(live - {run_id}, name_prefix=sandbox.PREFIX)
+        sweep_orphans(live | {run_id}, name_prefix=sandbox.PREFIX)  # own leftovers: ensure_stack reads, then removes
         with SqliteSaver.from_conn_string(str(ctx.run_dir / "graph.sqlite")) as saver:
             g = graph.build(ctx, saver)
             cfg = {"configurable": {"thread_id": run_id}, "recursion_limit": 200}
             fresh = saver.get_tuple(cfg) is None
             g.invoke(graph.initial_state() if fresh else None, cfg)
-        ctx.set_status("done")
+        final, err = "done", None
     except Cancelled:
-        ctx.set_status("cancelled")
+        final, err = "cancelled", None
     except Exception:
         err = traceback.format_exc()
         (ctx.run_dir / "error.txt").write_text(err)
-        ctx.set_status("failed", err[-1500:])
+        final = "failed"
     finally:
-        ctx.close()
+        ctx.close()  # before the status, so a reader of 'done' sees the final wall time and proxy log
         fcntl.flock(lock, fcntl.LOCK_UN)
+    ctx.set_status(final, err[-1500:] if err else None)
 
 
 def result_for(run_id: str, db_path: str) -> EntryResult:

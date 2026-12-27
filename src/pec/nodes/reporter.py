@@ -93,7 +93,7 @@ def write_report(ctx: Any, workdir: Path | None) -> None:
               "Prompts and solvers are not compared. With few samples it means 'not clearly different', not 'equal'.", ""]
     L += ["## Measurements",
           f"- Model calls through the proxy: {counts['calls']} ({counts['ok']} ok), tokens {counts['tokens']}, by model {counts['by_model']}",
-          f"- Wall time: {round((_j(rd / 'wall.json') or {}).get('seconds', 0) + time.time() - ctx.t0, 1)} s (sum over worker processes; time between a kill and its resume is not counted)",
+          f"- Wall time: {round((_j(rd / 'wall.json') or {}).get('seconds', 0) + time.time() - ctx.t0, 1)} s (sum over worker processes; time between a kill and its resume, and the part of a killed stage before the kill, are not counted)",
           f"- Guard decisions: {dict(guard)}", "", "| stage | attempt | status | tokens |", "|---|---|---|---|"]
     L += [f"| {s} | {a} | {st} | {tok} |" for s, a, st, _b, _e, tok in stages]
     L.append("")

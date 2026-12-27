@@ -25,6 +25,17 @@ from pec import run as R
 from pec import store
 
 
+def spawn(db_path: str, run_id: str, module: str) -> int:
+    import subprocess
+    import sys
+    run_dir = Path(db_path).resolve().parent / run_id
+    log = open(run_dir / "worker.log", "ab")
+    p = subprocess.Popen([sys.executable, "-m", module, "worker", str(db_path), run_id], stdout=log, stderr=subprocess.STDOUT,
+                         start_new_session=True, cwd=R.REPO_ROOT, env={**os.environ, "PYTHONPATH": f"{R.REPO_ROOT / 'src'}:{os.environ.get('PYTHONPATH', '')}"})
+    (run_dir / "worker.pid").write_text(str(p.pid))
+    return p.pid
+
+
 def worker_pid(run_dir: Path) -> int:
     return int((run_dir / "worker.pid").read_text())
 
@@ -64,6 +75,7 @@ def main() -> int:
     ap.add_argument("--kills", required=True)
     ap.add_argument("--reader-cache", default=None, help="seed the Reader cache (skip Reader model calls)")
     ap.add_argument("--timeout", type=float, default=3600)
+    ap.add_argument("--worker-module", default="pec.run", help="module with main(['worker', db, run_id]) (a test double)")
     a = ap.parse_args()
     Path(a.db).resolve().parent.mkdir(parents=True, exist_ok=True)
     db = store.connect(a.db)
@@ -73,7 +85,7 @@ def main() -> int:
     run_dir.mkdir(parents=True, exist_ok=True)
     if a.reader_cache:
         (run_dir / "reader_cache.jsonl").write_bytes(Path(a.reader_cache).read_bytes())
-    R.spawn_worker(a.db, run_id)
+    spawn(a.db, run_id, a.worker_module)
     kills = []
     for point in a.kills.split(","):
         hit = wait_point(db, run_dir, run_id, point, a.timeout)
@@ -85,7 +97,9 @@ def main() -> int:
         time.sleep(1)
         t = time.time()
         R.mark_interrupted(a.db)
-        R.resume(run_id, a.db)
+        with db:
+            db.execute("UPDATE runs SET status='queued' WHERE run_id=?", (run_id,))
+        spawn(a.db, run_id, a.worker_module)
         kills.append({"point": point, "hit": True, "calls_logged_at_kill": len(before), "resume_spawn_s": round(time.time() - t, 2)})
         print(json.dumps(kills[-1]), flush=True)
     t0 = time.time()

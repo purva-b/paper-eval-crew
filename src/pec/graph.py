@@ -322,8 +322,9 @@ def build(ctx: RunCtx, saver):  # noqa: C901
         return {"attempt": s["attempt"] + 1, "fix": 0, "cat_i": s["cat_i"] + 1, "feedback": ""}
 
     def n_exhausted(s: State) -> dict:
-        return stop("build_failed", f"{s['attempt']} attempts over {s['cat_i'] + 1} categor{'y' if s['cat_i'] == 0 else 'ies'}; last: "
-                                    + s["feedback"][-400:])
+        errs = [ln.strip() for ln in s["feedback"].splitlines() if ln.lstrip().startswith(("E ", "check:", "Task named"))][:2]
+        return stop("build_failed", f"{s['attempt']} attempts over {s['cat_i'] + 1} categor{'y' if s['cat_i'] == 0 else 'ies'}; "
+                                    "last error: " + (" | ".join(errs) or s["feedback"][-300:]))
 
     # ------------------------------------------------------------ Reference, Judge
     def n_reference(s: State) -> dict:
@@ -335,7 +336,11 @@ def build(ctx: RunCtx, saver):  # noqa: C901
         def fn() -> None:
             st = ctx.ensure_stack()
             ref_work.mkdir(exist_ok=True)
-            ck = reference.checkout(entry, rd / "ref_src")
+            try:
+                ck = reference.checkout(entry, rd / "ref_src")
+            except Exception:  # a kill during `git clone` leaves a broken repo (measured in the M6 test); clone again
+                shutil.rmtree(rd / "ref_src", ignore_errors=True)
+                ck = reference.checkout(entry, rd / "ref_src")
             tag = reference.image_tag(entry)
             if not reference.image_size(tag):
                 img = reference.build_image(entry, ck)
