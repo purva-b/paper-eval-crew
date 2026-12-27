@@ -17,7 +17,8 @@ import pytest
 PROVIDERS = {
     # name: (OpenAI-compatible base URL, default free model)
     "groq": ("https://api.groq.com/openai/v1", "llama-3.1-8b-instant"),
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash-lite"),
+    # gemini-2.5-flash-lite returned 404 "no longer available to new users" (2026-12-27)
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite"),
     "openrouter": ("https://openrouter.ai/api/v1", "google/gemma-4-26b-a4b-it:free"),
 }
 PROVIDER = os.environ.get("PEC_PROVIDER", "")
