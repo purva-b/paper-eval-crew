@@ -72,6 +72,25 @@ def pkg_of(entry: str) -> str:
     return entry.replace("-", "_")
 
 
+def category_a_test(pkg: str, row: dict, id_check: str) -> str:
+    """Template-A pytest: the REAL first row from Prefetch and structural checks from the template's rules
+    (explicit id from the row, choices are answer strings from the row, target is the letter of one choice)."""
+    return (f"from {pkg}.{pkg} import record_to_sample\n\n"
+            f"# One real row of the dataset (from Prefetch).\nROW = {row!r}\n\n\n"
+            "def _leaves(x):\n"
+            "    if isinstance(x, dict):\n        return [v for y in x.values() for v in _leaves(y)]\n"
+            "    if isinstance(x, list):\n        return [v for y in x for v in _leaves(y)]\n"
+            "    return [x]\n\n\n"
+            "def test_record_to_sample() -> None:\n"
+            "    s = record_to_sample(ROW)\n"
+            + id_check +
+            "    assert isinstance(s.input, str) and s.input\n"
+            "    assert isinstance(s.choices, list) and len(s.choices) >= 2\n"
+            "    assert all(isinstance(c, str) for c in s.choices)\n"
+            "    assert len(s.target) == 1 and s.target in \"ABCDEFGHIJ\"[: len(s.choices)]\n"
+            "    assert all(c in _leaves(ROW) for c in s.choices)  # answer strings from the row, not field names\n")
+
+
 def build(ctx: RunCtx, saver):  # noqa: C901
     rd = ctx.run_dir
     lim = ctx.limit
@@ -210,16 +229,7 @@ def build(ctx: RunCtx, saver):  # noqa: C901
                         else f"    assert s.id == {prefetch.sha1_text(prefetch.input_text(row))!r}  # sha1 of the input text\n")
             if cat == "A":  # choice-task checks; other templates (W6) keep their own test
                 tf = w / "tests" / f"test_{pkg}.py"
-                tf.write_text(
-                    f"from {pkg}.{pkg} import record_to_sample\n\n"
-                    f"# One real row of the dataset (from Prefetch).\nROW = {row!r}\n\n\n"
-                    "def test_record_to_sample() -> None:\n"
-                    "    s = record_to_sample(ROW)\n"
-                    + id_check +
-                    "    assert isinstance(s.input, str) and s.input\n"
-                    "    assert isinstance(s.choices, list) and len(s.choices) >= 2\n"
-                    "    assert all(isinstance(c, str) for c in s.choices)\n"
-                    "    assert s.target in \"ABCDEFGHIJ\"[: len(s.choices)]\n")
+                tf.write_text(category_a_test(pkg, row, id_check))
             y = w / "src" / pkg / "eval.yaml"
             y.write_text(y.read_text().replace("dataset_samples: 0 # BUILDER: set to the number of samples in the evaluated split",
                                                f"dataset_samples: {pe.get('rows', 0)}"))

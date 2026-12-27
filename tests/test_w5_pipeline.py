@@ -211,3 +211,28 @@ def test_cancel_closes_reservations(tmp_path, monkeypatch):
     R.cancel(ctx.run_id, str(tmp_path / "pec.sqlite"))
     assert ctx.db.execute("SELECT status FROM runs").fetchone()[0] == "cancelled"
     assert ctx.db.execute("SELECT open FROM reservations").fetchone()[0] == 0
+
+
+def test_edit_file_rules(tmp_path):
+    (tmp_path / "a.py").write_text("x = record['q']\ny = 1\ny = 1\n")
+    t = B.make_tools(tmp_path)["edit_file"]
+    assert t.invoke({"path": "a.py", "old": 'record["q"]', "new": 'record["question_stem"]'}) == "edited a.py"  # quote swap
+    assert "record['question_stem']" in (tmp_path / "a.py").read_text()
+    with pytest.raises(Exception, match="more surrounding"):
+        t.invoke({"path": "a.py", "old": "y = 1", "new": "y = 2"})
+    with pytest.raises(Exception, match="same"):
+        t.invoke({"path": "a.py", "old": "x", "new": "x"})
+
+
+def test_builder_round_ends_on_repeated_failing_call(tmp_path):
+    wd = tmp_path / "w"
+    wd.mkdir()
+    (wd / "f.py").write_text("a")
+    bad = {"content": "", "tool_calls": [{"name": "edit_file", "args": {"path": "f.py", "old": "zz", "new": "y"}, "id": "x"}]}
+    llm = ScriptedChatModel(replies=[bad] * 10)
+    db = store.connect(tmp_path / "d.sqlite")
+    spec = {"entry": "demo", "task_name": "demo", "answer_format": "choice", "scoring_rule": "", "model_graded": False}
+    out = B.run_builder(spec=spec, plan={"order": []}, dataset_info={}, llm=llm, workdir=wd, db=db, run_id="r", attempt=2,
+                        checkpoint_db=tmp_path / "ck.sqlite", thread_id="t", tools=B.make_tools(wd), feedback="x")
+    assert out["steps"] == B.MAX_REPEATS          # three failing tries, the fourth identical call ends the round
+    assert llm.cursor == B.MAX_REPEATS + 1
