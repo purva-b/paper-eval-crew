@@ -1,5 +1,5 @@
 # Category A sandbox: runs `inspect eval`, pytest and C1/C2 checks (spec 7.0). Build:
-#   docker build -t pec-w3-sandbox-a -f sandbox/A/Dockerfile sandbox/A
+#   docker build -t pec-sandbox-a -f sandbox/A/Dockerfile sandbox/A
 FROM python:3.12-slim
 RUN useradd --create-home --uid 10001 pec
 COPY requirements.txt /tmp/requirements.txt

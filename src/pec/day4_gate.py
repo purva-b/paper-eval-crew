@@ -30,7 +30,7 @@ def main() -> int:
     ap.add_argument("--model", default="qwen2.5:0.5b")
     ap.add_argument("--n", type=int, default=20)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--sandbox-image", default="pec-w3-sandbox-a")
+    ap.add_argument("--sandbox-image", default="pec-sandbox-a")
     ap.add_argument("--k0", type=float, default=judge.DEFAULT_K0)
     ap.add_argument("--keep-image", action="store_true")
     a = ap.parse_args()

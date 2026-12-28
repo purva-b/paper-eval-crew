@@ -1,6 +1,6 @@
 """Docker integration: sandbox isolation, labels, orphan sweep, and Tester substage resume via eval-retry.
 
-Skipped when Docker or the pec-w3-sandbox-a image is missing. Uses the mock upstream from spike B and
+Skipped when Docker or the pec-sandbox-a image is missing. Uses the mock upstream from spike B and
 mockllm, so no real model is needed.
 """
 
@@ -15,7 +15,7 @@ from pec import store
 from pec.nodes import tester
 from pec.sandbox import Mount, Stack, docker, sweep_orphans
 
-IMAGE = "pec-w3-sandbox-a"
+IMAGE = "pec-sandbox-a"
 ROOT = Path(__file__).resolve().parents[1]
 
 
