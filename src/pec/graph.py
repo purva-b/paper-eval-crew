@@ -219,7 +219,8 @@ def build(ctx: RunCtx, saver):  # noqa: C901
         info = {"hf_path": pe.get("hf_id"), "config_name": pe.get("config"), "split": pe.get("split"),
                 "revision": pe.get("revision"), "fields": ps["fields"], "feature_types": ps["feature_types"],
                 "example_row": (ps["rows"] or [{}])[0], "description": spec["task_name"],
-                "sample_id_note": "use the dataset's own id column as Sample.id"}
+                "sample_id_rule": j("prefetch.json").get("id_rule") or {"kind": "native"},
+                "example_sample_ids": (j("prefetch.json").get("sample_ids") or [])[:3]}
         if pe.get("file"):  # a file from the reference repo or a URL, not a Hugging Face dataset
             rel = Path(pe["file"]).relative_to(data_dir())  # files/<path>; data_dir is mounted at /data
             ref = j("scout.json")["dataset_ref"]

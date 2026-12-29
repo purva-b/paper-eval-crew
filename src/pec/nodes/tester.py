@@ -201,7 +201,8 @@ def _c1_run(db, job: EvalJob, mode: str, ids: list[str], model: str) -> dict:
                           solver="/pec_checks/c1_solvers.py@c1", solver_args={"mode": "empty" if mode == "null" else mode},
                           )
     if not r.get("log_path"):
-        raise RuntimeError(f"C1 {mode} run produced no log: {r.get('stderr_tail')}")
+        raise RuntimeError(f"C1 {mode} run produced no log (usually: none of the fixed sample ids exist in the eval; "
+                           f"ids must follow dataset.sample_id_rule, e.g. {ids[:2]}): {r.get('stderr_tail')}")
     samples = parity.load_samples(r["log_path"])
     r["samples"] = samples
     r["score"] = score_fraction(samples)

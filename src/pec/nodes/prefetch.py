@@ -47,6 +47,23 @@ def input_text(row: dict) -> str:
     return json.dumps(row, sort_keys=True, default=str)
 
 
+def id_rule(rows: list[dict]) -> dict:
+    """The exact rule build_ids used, written so the Builder can copy it into the eval (M2/M9 need equal ids)."""
+    for col in ID_COLUMNS:
+        if rows and all(col in r and r[col] not in (None, "") for r in rows):
+            ids = [str(r[col]) for r in rows]
+            if len(set(ids)) == len(ids) and not any("," in i for i in ids):
+                return {"kind": "native", "column": col, "code": f"id=str(record[{col!r}])"}
+            break
+    row = rows[0] if rows else {}
+    col = next((c for c in INPUT_COLUMNS if isinstance(row.get(c), str) and row[c]), None) \
+        or next((k for k, v in row.items() if isinstance(v, str) and v), None)
+    if col is None:
+        return {"kind": "sha1_json", "code": "id=hashlib.sha1(json.dumps(record, sort_keys=True, default=str).encode('utf-8')).hexdigest()"}
+    return {"kind": "sha1", "column": col,
+            "code": f"id=hashlib.sha1(str(record[{col!r}]).encode('utf-8')).hexdigest()  # import hashlib"}
+
+
 def build_ids(rows: list[dict]) -> tuple[list[str], str]:
     """All sample ids for the dataset and where they came from ('native' | 'content_hash').
 
@@ -159,7 +176,7 @@ def run(run_dir: Path, run_id: str | None = None, db_path: str | None = None) ->
     fields = list(first[0].keys()) if first else []
     out = Prefetch(data_dir=str(data_dir), sample_ids=fixed, id_source=source, fields=fields)
     detail.update(rows=len(rows), feature_types=types, id_source=source)
-    (run_dir / "prefetch.json").write_text(json.dumps(out, indent=1))
+    (run_dir / "prefetch.json").write_text(json.dumps({**out, "id_rule": id_rule(rows)}, indent=1))
     (run_dir / "prefetch_extra.json").write_text(json.dumps(detail, indent=1))
     (run_dir / "prefetch_sample.json").write_text(json.dumps(
         {"fields": fields, "feature_types": types, "rows": [_jsonable(r) for r in first]}, indent=1))

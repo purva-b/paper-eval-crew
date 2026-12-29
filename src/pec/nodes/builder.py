@@ -310,7 +310,7 @@ After writing the files, run the two commands given in "sandbox_commands" (pytes
 Rules:
 - Every reply MUST be a tool call until all files are done. Never describe what you will do; just call the tool. ONE tool call per step.
 - Start by reading the main module. Prefer edit_file(path, old, new) with a SHORT exact snippet over rewriting a file; use write_file only for a small file, and then write the COMPLETE file. The dataset constants (path, config, revision, split) may already be filled in.
-- Keep the file names. Every sample needs an explicit stable id taken from the dataset row. The Hugging Face revision must be the pinned SHA you are given.
+- Keep the file names. Every sample needs an explicit id built EXACTLY by dataset.sample_id_rule.code (copy it); the checks select samples by these ids, so any other id scheme fails. The Hugging Face revision must be the pinned SHA you are given.
 - Use only the dataset facts you are given; do not invent field names. Look at example_row: when a field is a dict
   (for example {"text": [...], "label": [...]}), the answer strings and letters are the lists INSIDE it.
 - Read the last line of an error (KeyError, ValueError, ...) and change the line it points at.
