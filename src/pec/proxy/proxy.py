@@ -16,6 +16,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 SECRET = os.environ["PEC_SECRET"]
 UPSTREAM = os.environ["UPSTREAM"].rstrip("/")
 UPSTREAM_KEY = os.environ.get("UPSTREAM_KEY", "")
+# Per-model routes: {"<bare model>": ["<base url>", "<KEY_ENV_NAME or null>"]}. Unlisted models use UPSTREAM.
+ROUTES = json.loads(os.environ.get("ROUTES") or "{}")
+
+
+def route(model):
+    base, key_name = ROUTES.get(model or "", [UPSTREAM, None])
+    key = os.environ.get(key_name, "") if key_name else UPSTREAM_KEY
+    return base.rstrip("/"), key
 ALLOWED_HOSTS = set(os.environ.get("ALLOWED_HOSTS", "pec-proxy,127.0.0.1,localhost").split(","))
 ALLOWED_MODELS = set(filter(None, os.environ.get("ALLOWED_MODELS", "").split(",")))
 # Grader substitution (spec 11.7). Only requests that carry SUBSTITUTE_SECRET (given to the
@@ -191,10 +199,11 @@ class Handler(BaseHTTPRequestHandler):
             reservation_id = r["reservation_id"]
         # UPSTREAM is the provider's OpenAI-compatible base URL, e.g.
         # https://api.groq.com/openai/v1 or .../v1beta/openai (Gemini).
-        req = urllib.request.Request(UPSTREAM + self.path[len("/v1"):], data=body, method=self.command)
+        base, key = route(model)
+        req = urllib.request.Request(base + self.path[len("/v1"):], data=body, method=self.command)
         req.add_header("Content-Type", "application/json")
-        if UPSTREAM_KEY:
-            req.add_header("Authorization", f"Bearer {UPSTREAM_KEY}")
+        if key:
+            req.add_header("Authorization", f"Bearer {key}")
         try:
             with urllib.request.urlopen(req, timeout=300) as resp:
                 data, status = resp.read(), resp.status

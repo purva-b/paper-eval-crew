@@ -12,4 +12,5 @@ entries:
   - {provider: groq,       model: "llama-3.3-70b-versatile",    kind: free_if_no_billing}
   - {provider: gemini,     model: "gemini-2.0-flash",           kind: free_if_no_billing}
   - {provider: gemini,     model: "gemini-2.5-flash",           kind: free_if_no_billing}
-  - {provider: gemini,     model: "gemini-2.5-flash-lite",      kind: free_if_no_billing}
+  - {provider: gemini,     model: "gemini-2.5-flash-lite",      kind: free_if_no_billing}   # 404 "no longer available to new users" (2026-12-27)
+  - {provider: gemini,     model: "gemini-3.5-flash-lite",      kind: free_if_no_billing}   # passed spikes/b hosted test 2026-12-27

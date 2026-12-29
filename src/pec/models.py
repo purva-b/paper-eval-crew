@@ -8,6 +8,8 @@ proxy (spec §6.5 "Timeouts and retries").
 
 from __future__ import annotations
 
+import os
+
 import threading
 import time
 from collections.abc import Sequence
@@ -46,6 +48,38 @@ FREE_DEFAULTS: dict[str, str | list[str]] = {
 
 class UnknownProvider(ValueError):
     """Maps to HTTP 422 at the API layer."""
+
+
+# Where the proxy sends each provider's calls, and which environment variable holds its key.
+# Keys are read from the user's own shell and passed to the proxy container by name only.
+PROVIDER_ROUTES: dict[str, tuple[str, str | None]] = {
+    "ollama": ("http://host.docker.internal:11434/v1", None),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
+    "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+}
+
+
+class MissingKey(RuntimeError):
+    """A role names a hosted provider whose key is not in the environment."""
+
+
+def routes_for(specs: list[str], environ: dict | None = None) -> tuple[dict[str, list], list[str]]:
+    """Map each bare model name to [base_url, key_env_name]; return (routes, key names to pass)."""
+    env = os.environ if environ is None else environ
+    routes: dict[str, list] = {}
+    keys: set[str] = set()
+    for spec in specs:
+        provider, model = parse_model(spec)
+        if provider == "fake":
+            continue
+        base, key_name = PROVIDER_ROUTES[provider]
+        if key_name and not env.get(key_name):
+            raise MissingKey(f"missing_key:{provider}:{key_name}")
+        routes[model] = [base, key_name]
+        if key_name:
+            keys.add(key_name)
+    return routes, sorted(keys)
 
 
 def parse_model(spec: str) -> tuple[str, str]:

@@ -298,7 +298,10 @@ class RunCtx:
             # W9: R4 budget through the internal listener (own port, own token, Host allowlist). Docker Desktop
             # forwards host.docker.internal to a service bound on host loopback (measured, docs/W9.md).
             self.internal = InternalServer(self.db_path, secrets.token_hex(16), host=os.environ.get("PEC_INTERNAL_BIND", "127.0.0.1")).start()
+            specs = [self.role("reader"), self.role("builder"), self.role("grader"), *self.targets()]
+            routes, key_names = models.routes_for(specs)  # raises MissingKey -> reason missing_key:<provider>:<ENV>
             st = PublishedStack(run_id=self.run_id, allowed_models=self.allowed(), grader_model=self.bare(self.role("grader")),
+                                routes=routes, key_names=key_names,
                                 upstream=os.environ.get("PEC_UPSTREAM", "http://host.docker.internal:11434/v1"),
                                 internal_url=f"http://host.docker.internal:{self.internal.port}", internal_token=self.internal.token,
                                 provider=self.provider())
