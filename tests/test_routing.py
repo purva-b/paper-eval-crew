@@ -36,6 +36,22 @@ def load_proxy(monkeypatch, routes):
     return mod
 
 
+def test_gemini_thought_signature_round_trip(monkeypatch):
+    p = load_proxy(monkeypatch, {})
+    resp = {"choices": [{"message": {"tool_calls": [
+        {"id": "call_1", "function": {"name": "read_file"}, "extra_content": {"google": {"thought_signature": "SIG1"}}}]}}]}
+    assert p.remember_thought_signatures(resp) == 1
+    req = {"messages": [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "tool_calls": [{"id": "call_1", "function": {"name": "read_file"}},
+                                             {"id": "recovered_9", "function": {"name": "write_file"}}]},
+        {"role": "tool", "tool_call_id": "call_1", "content": "x"}]}
+    out = p.add_thought_signatures(req)
+    calls = out["messages"][1]["tool_calls"]
+    assert calls[0]["extra_content"]["google"]["thought_signature"] == "SIG1"
+    assert calls[1]["extra_content"]["google"]["thought_signature"] == p.SKIP_SIGNATURE
+
+
 def test_proxy_routes_by_model_and_reads_key_by_name(monkeypatch):
     p = load_proxy(monkeypatch, {"gemini-3.5-flash-lite": ["https://gemini.example/openai", "GEMINI_API_KEY"],
                                  "qwen2.5:0.5b": ["http://ollama.local/v1", None]})

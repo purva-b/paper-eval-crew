@@ -41,6 +41,37 @@ PROVIDER = os.environ.get("PROVIDER", "")
 DEFAULT_MAX_TOKENS = 4096  # keep equal to pec.budget.DEFAULT_MAX_TOKENS (the sidecar cannot import pec)
 
 
+# Gemini 3 through its OpenAI-compatible endpoint returns a thought signature on each tool call
+# (tool_calls[i].extra_content.google.thought_signature) and rejects the next turn with 400 unless
+# it is sent back. LangChain drops that field, so the proxy keeps it, keyed by tool call id, and
+# puts it back. A tool call with no stored signature (for example one recovered from text) gets
+# Google's documented sentinel instead.
+THOUGHT_SIGNATURES: dict[str, str] = {}
+SKIP_SIGNATURE = "skip_thought_signature_validator"
+
+
+def remember_thought_signatures(resp: dict) -> int:
+    n = 0
+    for choice in resp.get("choices") or []:
+        for tc in (choice.get("message") or {}).get("tool_calls") or []:
+            sig = ((tc.get("extra_content") or {}).get("google") or {}).get("thought_signature")
+            if sig and tc.get("id"):
+                THOUGHT_SIGNATURES[tc["id"]] = sig
+                n += 1
+    return n
+
+
+def add_thought_signatures(req: dict) -> dict:
+    for msg in req.get("messages") or []:
+        if msg.get("role") != "assistant":
+            continue
+        for tc in msg.get("tool_calls") or []:
+            google = tc.setdefault("extra_content", {}).setdefault("google", {})
+            if not google.get("thought_signature"):
+                google["thought_signature"] = THOUGHT_SIGNATURES.get(tc.get("id") or "", SKIP_SIGNATURE)
+    return req
+
+
 def resolve_model(model, allowed, grader, substitute):
     """Return (model_to_forward, substituted). A model outside the run's list is aliased to the
     run's grader when substitution is on for this caller. Otherwise it is returned unchanged."""
@@ -200,6 +231,9 @@ class Handler(BaseHTTPRequestHandler):
         # UPSTREAM is the provider's OpenAI-compatible base URL, e.g.
         # https://api.groq.com/openai/v1 or .../v1beta/openai (Gemini).
         base, key = route(model)
+        gemini = "generativelanguage.googleapis.com" in base
+        if gemini and body and self.path.endswith("/chat/completions"):
+            body = json.dumps(add_thought_signatures(json.loads(body))).encode()
         req = urllib.request.Request(base + self.path[len("/v1"):], data=body, method=self.command)
         req.add_header("Content-Type", "application/json")
         if key:
@@ -218,6 +252,8 @@ class Handler(BaseHTTPRequestHandler):
             parsed = json.loads(data)
             usage = parsed.get("usage") or {}
             if status == 200 and self.command == "POST" and body and self.path.endswith("/chat/completions"):
+                if gemini:
+                    remember_thought_signatures(parsed)
                 recovered = recover_tool_calls(json.loads(body), parsed)
                 if recovered:
                     data = json.dumps(parsed).encode()
