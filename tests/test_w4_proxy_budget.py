@@ -62,7 +62,7 @@ def rig(tmp_path, monkeypatch):
     threading.Thread(target=up.serve_forever, daemon=True).start()
 
     def start_proxy(provider="ollama", models="free-m,paid-m", internal_port=None):
-        for k, v in {"PEC_SECRET": "s1", "UPSTREAM": f"http://127.0.0.1:{up_port}/v1", "ALLOWED_MODELS": models,
+        for k, v in {"PROXY_BACKOFF_BASE": "0.01", "PEC_SECRET": "s1", "UPSTREAM": f"http://127.0.0.1:{up_port}/v1", "ALLOWED_MODELS": models,
                      "INTERNAL_URL": f"http://127.0.0.1:{internal_port or internal.port}", "INTERNAL_TOKEN": "itok",
                      "RUN_ID": "r1", "PROVIDER": provider}.items():
             monkeypatch.setenv(k, v)

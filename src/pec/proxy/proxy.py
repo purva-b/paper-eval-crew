@@ -9,6 +9,8 @@ import json
 import math
 import os
 import sys
+import time
+import random
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -46,6 +48,10 @@ DEFAULT_MAX_TOKENS = 4096  # keep equal to pec.budget.DEFAULT_MAX_TOKENS (the si
 # it is sent back. LangChain drops that field, so the proxy keeps it, keyed by tool call id, and
 # puts it back. A tool call with no stored signature (for example one recovered from text) gets
 # Google's documented sentinel instead.
+RETRY_STATUSES = {429, 500, 502, 503, 504}
+RETRIES = int(os.environ.get("PROXY_RETRIES", "3"))
+BACKOFF_BASE = float(os.environ.get("PROXY_BACKOFF_BASE", "4"))  # seconds: 4, 8, 16
+
 THOUGHT_SIGNATURES: dict[str, str] = {}
 SKIP_SIGNATURE = "skip_thought_signature_validator"
 
@@ -238,14 +244,30 @@ class Handler(BaseHTTPRequestHandler):
         req.add_header("Content-Type", "application/json")
         if key:
             req.add_header("Authorization", f"Bearer {key}")
-        try:
-            with urllib.request.urlopen(req, timeout=300) as resp:
-                data, status = resp.read(), resp.status
-        except urllib.error.HTTPError as e:
-            data, status = e.read(), e.code
-        except OSError as e:
-            self._reconcile(reservation_id, None, failed=True)
-            return self._deny(502, f"upstream_unreachable:{type(e).__name__}")
+        # Retries live in the proxy only (spec 6.5): 429 and 5xx get up to RETRIES more tries with
+        # exponential backoff and jitter, honouring Retry-After. Callers run with max_retries=0.
+        attempt = 0
+        while True:
+            try:
+                with urllib.request.urlopen(req, timeout=300) as resp:
+                    data, status = resp.read(), resp.status
+                retry_after = None
+            except urllib.error.HTTPError as e:
+                data, status = e.read(), e.code
+                retry_after = e.headers.get("Retry-After") if e.headers else None
+            except OSError as e:
+                self._reconcile(reservation_id, None, failed=True)
+                return self._deny(502, f"upstream_unreachable:{type(e).__name__}")
+            if status not in RETRY_STATUSES or attempt >= RETRIES:
+                break
+            attempt += 1
+            try:
+                wait = float(retry_after)
+            except (TypeError, ValueError):
+                wait = BACKOFF_BASE * (2 ** (attempt - 1))
+            wait = min(wait, 60.0) + random.uniform(0, 1)
+            log(event="retry", model=model, status=status, attempt=attempt, wait_s=round(wait, 1))
+            time.sleep(wait)
         usage = {}
         recovered = False
         try:
