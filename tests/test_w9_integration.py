@@ -319,3 +319,36 @@ def test_batch_parses_what_the_engine_emits(tmp_path, monkeypatch):
     assert rows["a"][0] == "no_usable_paper_text"
     assert rows["c"][0] == "stopped_at_cap"
     assert db.execute("SELECT provider FROM batch_providers").fetchone() == ("groq",)  # b waits for the reset
+
+
+# ---- 2b. the internal budget listener is reachable from a container (Docker Desktop) --------
+
+def _docker_ok() -> bool:
+    import subprocess
+    try:
+        return subprocess.run(["docker", "image", "inspect", "pec-sandbox-a"], capture_output=True, timeout=20,
+                              env={**os.environ, "DOCKER_CONFIG": os.environ.get("DOCKER_CONFIG", "")}).returncode == 0
+    except Exception:
+        return False
+
+
+@pytest.mark.skipif(not _docker_ok(), reason="needs Docker and the pec-sandbox-a image")
+def test_internal_listener_reachable_from_a_container(tmp_path):
+    import secrets
+    import subprocess
+
+    from pec.internal_api import InternalServer
+    db = str(tmp_path / "pec.sqlite")
+    store.connect(db).close()
+    srv = InternalServer(db, secrets.token_hex(8)).start()  # bound to host loopback, like RunCtx.ensure_stack
+    try:
+        code = ("import urllib.request as u,json;"
+                f"r=u.Request('http://host.docker.internal:{srv.port}/v1/internal/reserve',data=b'{{}}',method='POST',"
+                f"headers={{'X-PEC-Internal-Token':'wrong'}});\n"
+                "try: u.urlopen(r,timeout=10)\n"
+                "except Exception as e: print('HTTP',getattr(e,'code',e))")
+        out = subprocess.run(["docker", "run", "--rm", "--name", f"pec-w9-reach-{os.getpid()}", "--entrypoint", "python",
+                              "pec-sandbox-a", "-c", code], capture_output=True, text=True, timeout=120)
+        assert out.stdout.strip().startswith("HTTP 40"), (out.stdout, out.stderr)  # reached the listener; the token was refused
+    finally:
+        srv.stop()
