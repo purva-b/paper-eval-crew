@@ -15,7 +15,8 @@ def test_routes_for_mixed_providers():
     routes, keys = models.routes_for(
         ["gemini:gemini-3.5-flash-lite", "ollama:qwen2.5:0.5b"], environ={"GEMINI_API_KEY": "x"})
     assert routes["gemini-3.5-flash-lite"][1] == "GEMINI_API_KEY"
-    assert routes["qwen2.5:0.5b"] == ["http://host.docker.internal:11434/v1", None]
+    assert routes["qwen2.5:0.5b"] == ["http://host.docker.internal:11434/v1", None, "ollama"]
+    assert routes["gemini-3.5-flash-lite"][2] == "gemini"
     assert keys == ["GEMINI_API_KEY"]
 
 
@@ -58,3 +59,11 @@ def test_proxy_routes_by_model_and_reads_key_by_name(monkeypatch):
     assert p.route("gemini-3.5-flash-lite") == ("https://gemini.example/openai", "gem-key")
     assert p.route("qwen2.5:0.5b") == ("http://ollama.local/v1", "")
     assert p.route("unlisted") == ("http://ollama.local/v1", "")  # falls back to UPSTREAM
+
+
+def test_budget_provider_is_per_model(monkeypatch):
+    monkeypatch.setenv("PROVIDER", "gemini")
+    p = load_proxy(monkeypatch, {"gemini-3.5-flash-lite": ["https://g", "GEMINI_API_KEY", "gemini"],
+                                 "qwen2.5:0.5b": ["http://ollama.local/v1", None, "ollama"]})
+    assert p.provider_of("qwen2.5:0.5b") == "ollama"   # was priced as gemini:qwen2.5:0.5b and blocked
+    assert p.provider_of("gemini-3.5-flash-lite") == "gemini"

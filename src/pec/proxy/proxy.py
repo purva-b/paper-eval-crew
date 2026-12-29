@@ -23,9 +23,16 @@ ROUTES = json.loads(os.environ.get("ROUTES") or "{}")
 
 
 def route(model):
-    base, key_name = ROUTES.get(model or "", [UPSTREAM, None])
+    r = ROUTES.get(model or "", [UPSTREAM, None])
+    base, key_name = r[0], r[1]
     key = os.environ.get(key_name, "") if key_name else UPSTREAM_KEY
     return base.rstrip("/"), key
+
+
+def provider_of(model):
+    """The model's own provider for budget pricing (spec 6.6); falls back to the stack's PROVIDER."""
+    r = ROUTES.get(model or "")
+    return r[2] if r and len(r) > 2 and r[2] else PROVIDER
 ALLOWED_HOSTS = set(os.environ.get("ALLOWED_HOSTS", "pec-proxy,127.0.0.1,localhost").split(","))
 ALLOWED_MODELS = set(filter(None, os.environ.get("ALLOWED_MODELS", "").split(",")))
 # Grader substitution (spec 11.7). Only requests that carry SUBSTITUTE_SECRET (given to the
@@ -224,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
                     body = json.dumps(payload).encode()
                 role = self.headers.get("X-PEC-Role") or "unknown"
                 status_r, r = internal_call("/v1/internal/reserve", {
-                    "run_id": RUN_ID, "role": role, "provider": PROVIDER, "model": model or "",
+                    "run_id": RUN_ID, "role": role, "provider": provider_of(model), "model": model or "",
                     "input_tokens": estimate_input_tokens(payload),
                     "max_tokens": payload.get("max_tokens") or payload.get("max_completion_tokens")})
             except (OSError, ValueError):

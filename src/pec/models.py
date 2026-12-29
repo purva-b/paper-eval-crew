@@ -76,7 +76,7 @@ def routes_for(specs: list[str], environ: dict | None = None) -> tuple[dict[str,
         base, key_name = PROVIDER_ROUTES[provider]
         if key_name and not env.get(key_name):
             raise MissingKey(f"missing_key:{provider}:{key_name}")
-        routes[model] = [base, key_name]
+        routes[model] = [base, key_name, provider]
         if key_name:
             keys.add(key_name)
     return routes, sorted(keys)
