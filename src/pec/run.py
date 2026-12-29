@@ -240,11 +240,12 @@ class PublishedStack(Stack):
         docker("network", "create", *self.labels(), self.egress)
         env = {"PEC_SECRET": self.secret, "SUBSTITUTE_SECRET": self.ref_secret, "UPSTREAM": self.upstream,
                "UPSTREAM_KEY": self.upstream_key, "ALLOWED_MODELS": ",".join(self.allowed_models),
-               "GRADER_MODEL": self.grader_model}
+               "GRADER_MODEL": self.grader_model, "ROUTES": json.dumps(self.routes)}
         if self.internal_url:
             env |= {"INTERNAL_URL": self.internal_url, "INTERNAL_TOKEN": self.internal_token, "RUN_ID": self.run_id,
                     "PROVIDER": self.provider}
         envargs = [x for k, v in env.items() for x in ("-e", f"{k}={v}")]
+        envargs += [x for k in self.key_names for x in ("-e", k)]  # key VALUE comes from our env, never the command line
         from pec.sandbox import PROXY_IMAGE, PROXY_PY
         host_gw = ["--add-host", "host.docker.internal:host-gateway"] if self.linux else []
         docker("run", "-d", "--name", self.proxy, "--network", self.egress, *self.labels(), *host_gw,

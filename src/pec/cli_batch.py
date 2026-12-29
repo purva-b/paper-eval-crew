@@ -68,7 +68,12 @@ def _write_ci_result(a: argparse.Namespace, db, batch_id: str) -> None:
 def _cmd_report(a: argparse.Namespace) -> int:
     from pec import report as R  # noqa: PLC0415
     from pec.store import connect  # noqa: PLC0415
-    print(R.write_morning_report(connect(a.db), a.batch_id, a.out))
+    db = connect(a.db)
+    batch_id = a.batch_id or (db.execute("SELECT batch_id FROM batches ORDER BY created_at DESC LIMIT 1").fetchone() or [None])[0]
+    if not batch_id:
+        print("no batches yet")
+        return 1
+    print(R.write_morning_report(db, batch_id, a.out))
     return 0
 
 
@@ -173,7 +178,7 @@ def register(sub: argparse._SubParsersAction) -> None:
     b.set_defaults(fn=_cmd_batch)
 
     r = sub.add_parser("report", help="write MORNING_REPORT.md for a batch")
-    r.add_argument("batch_id")
+    r.add_argument("batch_id", nargs="?", help="default: the latest batch")
     r.add_argument("--db", default=DB_DEFAULT)
     r.add_argument("--out", default="MORNING_REPORT.md")
     r.set_defaults(fn=_cmd_report)
