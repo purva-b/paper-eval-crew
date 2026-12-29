@@ -294,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
-        extra = {"body": data[:400].decode("utf-8", "replace")} if status >= 400 else {}  # lets the host see a daily cap (429)
+        extra = {"body": data[:3000].decode("utf-8", "replace")} if status >= 400 else {}  # lets the host see a daily cap (429)
         log(event="forward", model=model, status=status, path=self.path, usage=usage, recovered_tool_call=recovered, **extra)
 
     do_GET = _handle

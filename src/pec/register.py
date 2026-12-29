@@ -30,6 +30,8 @@ from pec.store import connect
 
 REGISTER_REPO = "UKGovernmentBEIS/inspect_evals"
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+# downloads that are tools or models, not the eval's dataset (monitor-bench fetches nltk punkt_tab)
+NOT_DATA_URL = re.compile(r"nltk_data|punkt|tokenizer|/models?/|huggingface\.co/[^/]+/[^/]+/resolve", re.I)
 DATA_EXT = (".csv", ".tsv", ".json", ".jsonl", ".parquet", ".arrow", ".txt")
 MAX_PY_FILES = 40
 MAX_FILE_BYTES = 80_000
@@ -285,7 +287,9 @@ def find_sources(f: Fetcher, repo: str, sha: str, task_path: str) -> tuple[list[
 def _repo_data_ref(tree: list[str], sources: list[str], task_path: str) -> tuple[str | None, dict]:
     """A dataset file inside the reference repo, or a raw URL the source downloads."""
     text = join_literals("\n".join(sources))
-    for m in re.finditer(r"[\"'](https?://[^\"'\s]+\.(?:csv|tsv|json|jsonl|parquet|zip))[\"']", text):
+    for m in re.finditer(r"[\"'](https?://[^\"'\s]+\.(?:csv|tsv|json|jsonl|parquet))[\"']", text):
+        if NOT_DATA_URL.search(m.group(1)):
+            continue
         consts = {}
         for src in sources:
             consts.update(_consts(src))
@@ -297,12 +301,27 @@ def _repo_data_ref(tree: list[str], sources: list[str], task_path: str) -> tuple
             if p.endswith("/" + base) or p == base:
                 return f"repo:{p}", {"path": p}
     files = _data_files(tree, task_path)
+    # prefer a file named in the task's own source (sources[0]), then one whose name has the task's folder words
+    # (tasks/goal_sandbag/safety/eval.py -> goal_sandbag_safety.json); several tasks can share one package
+    own = join_literals(sources[0]) if sources else ""
+    for p in files:
+        if p.split("/")[-1] in own:
+            return f"repo:{p}", {"path": p}
+    words = [w for w in re.split(r"[/]", task_path.rsplit("/", 1)[0]) if w and w not in ("src", "tasks", "task")][1:]
+    if words:
+        for p in files:
+            stem = p.split("/")[-1].rsplit(".", 1)[0].lower()
+            if all(w.lower() in stem for w in words):
+                return f"repo:{p}", {"path": p}
+        for p in files:
+            if words[-1].lower() in p.split("/")[-1].lower():
+                return f"repo:{p}", {"path": p}
     # the source may name a file only through a constant; accept a data file whose base name appears in the source
     for p in files:
         if p.split("/")[-1] in text:
             return f"repo:{p}", {"path": p}
     for p in files:
-        if re.search(r"(^|/)(data|datasets?)(/|$)", p) and p.endswith((".csv", ".json", ".jsonl", ".parquet")):
+        if re.search(r"(^|/)(data|datasets?|assets)(/|$)", p) and p.endswith((".csv", ".json", ".jsonl", ".parquet")):
             return f"repo:{p}", {"path": p, "guess": True}
     return None, {}
 

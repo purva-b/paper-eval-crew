@@ -56,9 +56,15 @@ DOWN_MARKERS = (("docker_down", re.compile(r"Cannot connect to the Docker daemon
                 ("ollama_down", re.compile(r"APIConnectionError|ConnectError|Connection refused|upstream_unreachable|11434", re.I)))
 
 
-def parse_reset(text: str, now: datetime.datetime | None = None) -> str:
-    """Reset time of a daily cap as an ISO string: 'try again in 1h2m3.5s' -> now + that; else next 00:00 UTC."""
+def parse_reset(text: str, now: datetime.datetime | None = None, provider: str = "") -> str:
+    """Reset time of a daily cap as an ISO string: 'try again in 1h2m3.5s' -> now + that; Gemini -> next midnight
+    Pacific (when its free daily quota resets); else next 00:00 UTC."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
+    if provider == "gemini":
+        from zoneinfo import ZoneInfo
+        pt = now.astimezone(ZoneInfo("America/Los_Angeles"))
+        nxt = (pt + datetime.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        return (nxt + datetime.timedelta(minutes=5)).astimezone(datetime.timezone.utc).isoformat(timespec="seconds")
     m = re.search(r"try again in\s+(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?", text, re.I)
     if m and any(m.groups()):
         h, mi, sec = (float(x) if x else 0.0 for x in m.groups())
@@ -343,7 +349,13 @@ class RunCtx:
         rows = read_call_log(self.run_dir / "proxy.jsonl") + (self.stack.proxy_log() if self.stack else [])
         for r in rows:
             if r.get("event") == "forward" and r.get("status") == 429 and DAY_MARKERS.search(r.get("body") or ""):
-                return "daily_cap", f"{self.provider()}:{parse_reset(r['body'])}"
+                prov = self.provider()  # the provider of the role whose model hit the cap (the log has the bare name)
+                for role in ("builder", "reader"):
+                    p, name = models.parse_model(self.role(role))[:2]
+                    if name == r.get("model"):
+                        prov = p
+                        break
+                return "daily_cap", f"{prov}:{parse_reset(r['body'], provider=prov)}"
         if any(m.conn_failed for m in self.meters.values()):
             return "ollama_down", "the model server did not answer"
         return None

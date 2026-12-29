@@ -135,7 +135,15 @@ def _ask_json(llm: Any, name: str, schema: dict[str, Any], system: str, user: st
     msgs: list[Any] = [SystemMessage(content=system), HumanMessage(content=user)]
     err = ""
     for _ in range(retries + 1):
-        reply = bound.invoke(msgs)
+        try:
+            reply = bound.invoke(msgs)
+        except Exception as e:  # the reply hit max_tokens (often a repeat loop): ask again, shorter
+            if type(e).__name__ != "LengthFinishReasonError":
+                raise
+            err = "reply was cut off at the length limit"
+            msgs = msgs[:2] + [HumanMessage(content="Your last reply was too long and was cut off. Reply again with "
+                                                    "valid JSON only, at most 25 items, short strings, no repetition.")]
+            continue
         try:
             return validate(_parse_json(str(reply.content)))
         except (ValueError, KeyError, TypeError) as e:

@@ -132,9 +132,9 @@ def _load_hf(ref: str, hint: dict, data_dir: Path) -> tuple[list[dict], dict, di
     ident, _, rev = ref[3:].partition("@")
     rev = rev or None
     config = hint.get("name")
-    if not config:
-        names = datasets.get_dataset_config_names(ident, revision=rev)
-        config = (next((n for n in ("main", "default") if n in names), names[0])) if len(names) > 1 else None
+    names = datasets.get_dataset_config_names(ident, revision=rev)
+    if config not in names:  # no name, or the source's name is not a config here (often a subset or task name)
+        config = (next((n for n in ("all", "main", "default") if n in names), names[0])) if len(names) > 1 else None
     splits = datasets.get_dataset_split_names(ident, config, revision=rev)
     split = hint.get("split") if hint.get("split") in splits else ("test" if "test" in splits else splits[0])
     ds = datasets.load_dataset(ident, config, split=split, revision=rev)

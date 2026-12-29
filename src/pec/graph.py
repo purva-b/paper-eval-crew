@@ -58,6 +58,9 @@ def load_entry(ctx: RunCtx) -> dict | None:
 
 
 def pdf_url(arxiv: str) -> str:
+    """arXiv abs -> pdf; ACL Anthology landing page .../2026.findings-acl.1759/ -> .../2026.findings-acl.1759.pdf."""
+    if "aclanthology.org/" in arxiv and not arxiv.endswith(".pdf"):
+        return arxiv.rstrip("/") + ".pdf"
     return arxiv.replace("/abs/", "/pdf/")
 
 
@@ -140,6 +143,8 @@ def build(ctx: RunCtx, saver):  # noqa: C901
             if not pdf.exists() or pdf.stat().st_size < 10_000:
                 r = httpx.get(pdf_url(entry["arxiv"]), timeout=120, follow_redirects=True)
                 r.raise_for_status()
+                if not r.content.startswith(b"%PDF"):
+                    raise RuntimeError(f"paper URL did not return a PDF: {pdf_url(entry['arxiv'])}")
                 pdf.write_bytes(r.content)
             llm = CachingLLM(ctx.chat("reader"), rd / "reader_cache.jsonl")
             spec = reader.run_reader(pdf, entry=entry["entry"], task_name=entry["task_name"], llm=llm, out_dir=rd)
