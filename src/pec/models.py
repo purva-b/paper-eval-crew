@@ -173,6 +173,7 @@ def make_chat_model(
     timeout: float = 300.0,
     meter: CallMeter | None = None,
     fake_replies: list[Any] | None = None,
+    role: str | None = None,
 ) -> BaseChatModel:
     """Chat model for a `provider:model` string, always pointed at the proxy.
 
@@ -192,5 +193,6 @@ def make_chat_model(
         temperature=temperature,
         timeout=timeout,
         callbacks=cb,
+        default_headers={"X-PEC-Role": role} if role else None,  # the proxy books spend per role (R4)
     )
 

@@ -170,11 +170,13 @@ def prune_reference_images() -> int:
 class Env:
     now: Callable[[], dt.datetime] = lambda: dt.datetime.now().astimezone()
     sleep: Callable[[float], None] = time.sleep
-    power: Callable[[], str] = power_source
-    free_disk_gb: Callable[[], float] = free_disk_gb
-    services_down: Callable[[], list[str]] = services_down
-    prune: Callable[[], int] = prune_reference_images
-    wake_lock: Callable[[], object] = WakeLock
-    nice: Callable[[], object] = lower_priority
+    # Late-bound (look the module global up per call) so tests that patch pec.laptop.* take effect; a bound default
+    # made the CLI batch test wait forever for AC power whenever the laptop was on battery.
+    power: Callable[[], str] = lambda: power_source()
+    free_disk_gb: Callable[[], float] = lambda: free_disk_gb()
+    services_down: Callable[[], list[str]] = lambda: services_down()
+    prune: Callable[[], int] = lambda: prune_reference_images()
+    wake_lock: Callable[[], object] = lambda: WakeLock()
+    nice: Callable[[], object] = lambda: lower_priority()
     power_poll_s: float = 30.0
     service_backoff_s: tuple[float, ...] = field(default=(120.0, 240.0, 240.0))   # 3 retries over 10 minutes

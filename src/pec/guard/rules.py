@@ -110,7 +110,7 @@ class Rules:
             target = next((call.args[k] for k in ("container", "target", "sandbox", "host") if k in call.args), None)
             if target is not None and target != self.cfg["sandbox_target"]:
                 return f"run_in_sandbox may only target {self.cfg['sandbox_target']!r}, got {target!r}"
-            cmd = call.args.get("command")
+            cmd = call.args.get("command", call.args.get("cmd"))  # the Builder tool names it `cmd`
             if isinstance(cmd, str):
                 try:
                     for seg in split_segments(cmd):
@@ -129,7 +129,7 @@ class Rules:
     def r5(self, call: ToolCall) -> str | None:
         if call.tool != "run_in_sandbox":
             return None
-        cmd = call.args.get("command")
+        cmd = call.args.get("command", call.args.get("cmd"))
         if cmd is None:
             return None
         if not isinstance(cmd, str):

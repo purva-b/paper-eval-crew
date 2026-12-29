@@ -27,10 +27,13 @@ def _cmd_serve(a: argparse.Namespace) -> int:
 
     Path(a.db).parent.mkdir(parents=True, exist_ok=True)
     code = secrets.token_urlsafe(24)
-    start = None
     if a.fake:
-        from pec.api_fake import fake_start_run as start
-    app = create_app(a.db, bootstrap_code=code, start_run=start)
+        from pec.api_fake import fake_start_run
+        hooks: dict = {"start_run": fake_start_run}
+    else:
+        from pec.run import api_hooks  # W9: the real engine; run, resume, cancel and ask answers reach pec.run
+        hooks = api_hooks(a.db)
+    app = create_app(a.db, bootstrap_code=code, **hooks)
     tf = Path(a.token_file) if a.token_file else Path(a.db).parent / "token"
     fd = os.open(tf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:

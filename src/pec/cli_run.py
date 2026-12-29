@@ -83,11 +83,18 @@ def cmd_approve(a: argparse.Namespace) -> int:
     db = _db(a)
     with db:
         n = db.execute("UPDATE asks SET status='answered', decision=?, edited_args_json=?, answered_at=CURRENT_TIMESTAMP "
-                       "WHERE ask_id=? AND status='pending'", ("deny" if a.deny else "allow", a.edit_args, a.ask_id)).rowcount
+                       "WHERE ask_id=? AND status='pending'", (("deny" if a.deny else "edit" if a.edit_args else "approve"), a.edit_args, a.ask_id)).rowcount
     if not n:
         print("no pending ask with that id", file=sys.stderr)
         return 1
-    print("answered")
+    from pec import run as R
+    rid = db.execute("SELECT run_id FROM asks WHERE ask_id=?", (a.ask_id,)).fetchone()[0]
+    if not db.execute("SELECT COUNT(*) FROM asks WHERE run_id=? AND status='pending'", (rid,)).fetchone()[0] and \
+            db.execute("SELECT status FROM runs WHERE run_id=?", (rid,)).fetchone()[0] == "waiting_for_approval":
+        R.resume(rid, a.db)
+        print("answered; run resumed")
+    else:
+        print("answered")
     return 0
 
 

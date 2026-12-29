@@ -47,6 +47,55 @@ def estimate_input_tokens(payload: dict) -> int:
     return math.ceil(len(text) / 4 * 1.2)
 
 
+def _text_tool_call(content: str, names: set) -> tuple[str, dict] | None:
+    """One tool call printed as text: {"name": ..., "arguments": {...}} (also "parameters"), bare, in a ```json
+    fence, or inside <tool_call>...</tool_call>. Returns (text before the call, call) or None."""
+    dec = json.JSONDecoder()
+    for i, ch in enumerate(content):
+        if ch != "{":
+            continue
+        try:
+            obj, _ = dec.raw_decode(content[i:])
+        except ValueError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        args = obj.get("arguments", obj.get("parameters", obj.get("args")))
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except ValueError:
+                args = None
+        if obj.get("name") in names and isinstance(args, dict):
+            head = content[:i].replace("<tool_call>", "").replace("```json", "").replace("```", "").strip()
+            return head, {"name": obj["name"], "arguments": args}
+    return None
+
+
+def recover_tool_calls(req: dict, resp: dict) -> bool:
+    """Local models (measured: qwen2.5-coder:7b on Ollama) often answer a tool request with the call as JSON text and
+    no structured `tool_calls`; Inspect's react agent and the Builder then never run a tool. Rewrite such a reply, in
+    place, into a structured one. Only when the request offered tools, the reply has none, and the JSON names an offered
+    tool. Returns True when the reply was changed."""
+    try:
+        names = {t["function"]["name"] for t in req.get("tools") or [] if t.get("type", "function") == "function"}
+        msg = resp["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return False
+    content = msg.get("content")
+    if not names or msg.get("tool_calls") or not isinstance(content, str):
+        return False
+    found = _text_tool_call(content, names)
+    if not found:
+        return False
+    head, call = found
+    msg["tool_calls"] = [{"id": "call_" + os.urandom(6).hex(), "type": "function",
+                          "function": {"name": call["name"], "arguments": json.dumps(call["arguments"])}}]
+    msg["content"] = head or None
+    resp["choices"][0]["finish_reason"] = "tool_calls"
+    return True
+
+
 def internal_call(path: str, obj: dict) -> tuple[int, dict]:
     """POST to the host's internal listener. Raises OSError when it cannot be reached."""
     req = urllib.request.Request(INTERNAL_URL + path, data=json.dumps(obj).encode(), method="POST")
@@ -155,8 +204,14 @@ class Handler(BaseHTTPRequestHandler):
             self._reconcile(reservation_id, None, failed=True)
             return self._deny(502, f"upstream_unreachable:{type(e).__name__}")
         usage = {}
+        recovered = False
         try:
-            usage = json.loads(data).get("usage") or {}
+            parsed = json.loads(data)
+            usage = parsed.get("usage") or {}
+            if status == 200 and self.command == "POST" and body and self.path.endswith("/chat/completions"):
+                recovered = recover_tool_calls(json.loads(body), parsed)
+                if recovered:
+                    data = json.dumps(parsed).encode()
         except (ValueError, AttributeError):
             pass
         self._reconcile(reservation_id, usage, failed=status >= 400)  # before replying: spend is current
@@ -165,7 +220,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
-        log(event="forward", model=model, status=status, path=self.path, usage=usage)
+        extra = {"body": data[:400].decode("utf-8", "replace")} if status >= 400 else {}  # lets the host see a daily cap (429)
+        log(event="forward", model=model, status=status, path=self.path, usage=usage, recovered_tool_call=recovered, **extra)
 
     do_GET = _handle
     do_POST = _handle

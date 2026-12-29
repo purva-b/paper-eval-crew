@@ -110,7 +110,12 @@ def create_app(db_path: str | Path, *, bootstrap_code: str | None = None, token:
                entries_file: str | Path = "entries.yaml", rules_file: str | Path = "rules.yaml",
                ) -> FastAPI:
     db_path = str(db_path)
-    runs_dir = Path(db_path).resolve().parent / "runs"
+    # The engine (pec.run) keeps each run in <db dir>/<run_id>/; `<db dir>/runs/<run_id>/` is the older layout.
+    db_dir = Path(db_path).resolve().parent
+
+    def run_dir(run_id: str) -> Path:
+        return db_dir / run_id if (db_dir / run_id).is_dir() else db_dir / "runs" / run_id
+
     st = {"code": bootstrap_code, "token": token or secrets.token_urlsafe(32), "lock": threading.Lock(), "idem_lock": threading.Lock()}
     connect(db_path).execute(_IDEM)
     app = FastAPI(title="pec", docs_url=None, redoc_url=None, openapi_url=None)
@@ -256,7 +261,7 @@ def create_app(db_path: str | Path, *, bootstrap_code: str | None = None, token:
         d["guard"] = [dict(zip(("ts", "agent", "tool", "rule_id", "decision", "reason"), r, strict=True))
                       for r in conn.execute("SELECT ts, agent, tool, rule_id, decision, reason FROM guard_log"
                                             " WHERE run_id=? AND decision!='allow' ORDER BY ts LIMIT 200", (run_id,))]
-        d["has_package"] = (runs_dir / run_id / "package.zip").is_file()
+        d["has_package"] = (run_dir(run_id) / "package.zip").is_file()
         return d
 
     @app.get("/v1/runs/{run_id}/results")
@@ -278,13 +283,14 @@ def create_app(db_path: str | Path, *, bootstrap_code: str | None = None, token:
             sem = statistics.stdev(means) / len(means) ** 0.5 if len(means) > 1 else None
             rows.append({"side": side, "task": task, "model": model, "mean": sum(means) / len(means), "sem": sem, "runs": len(means)})
         extra: dict[str, Any] = {}
-        jf = runs_dir / run_id / "judge.json"  # optional: {"reasons": [...], "missing_details": [...], "paper": {task: score}}
+        jf = run_dir(run_id) / "judge.json"  # optional: {"reasons": [...], "missing_details": [...], "paper": {task: score}}
         if jf.is_file():
             try:
                 extra = json.loads(jf.read_text())
             except ValueError:
                 extra = {}
-        return {"scores": rows, "reasons": extra.get("reasons", []), "missing_details": extra.get("missing_details", []),
+        reasons = extra.get("reasons") or ([extra["reason"]] if extra.get("reason") else [])  # engine writes one templated reason
+        return {"scores": rows, "reasons": reasons, "missing_details": extra.get("missing_details", []),
                 "paper": extra.get("paper", {})}
 
     # ---- events (SSE) --------------------------------------------------------------------
@@ -397,7 +403,7 @@ def create_app(db_path: str | Path, *, bootstrap_code: str | None = None, token:
     @app.get("/v1/runs/{run_id}/package")
     def package(run_id: str):
         _run_row(db(), run_id)
-        f = runs_dir / run_id / "package.zip"
+        f = run_dir(run_id) / "package.zip"
         if not f.is_file():
             raise ApiError(404, "no_package", "package not built yet")
         return FileResponse(f, media_type="application/zip", filename=f"{run_id}-package.zip")

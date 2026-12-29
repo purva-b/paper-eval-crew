@@ -12,7 +12,10 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
+import datetime
 import os
+import re
+import secrets
 import signal
 import sqlite3
 import subprocess
@@ -29,6 +32,7 @@ from pec import models, runapi, store
 from pec.models import CallMeter
 from pec.runapi import EntryResult, RunConfig, emit
 from pec.sandbox import LABEL, Stack, docker, sweep_orphans
+from pec.internal_api import InternalServer
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LIVE = ("running", "waiting_for_approval")
@@ -36,6 +40,39 @@ LIVE = ("running", "waiting_for_approval")
 
 class Cancelled(BaseException):  # not an Exception: node-level `except Exception` must not swallow it
     pass
+
+
+class WaitingForApproval(BaseException):
+    """A guard ask is pending (spec 7.6). The worker stops here with status waiting_for_approval; the answer
+    (API, `pec approve`) resumes the run, and the Builder's checkpointed `interrupt` continues."""
+
+    def __init__(self, ask_id: str) -> None:
+        super().__init__(ask_id)
+        self.ask_id = ask_id
+
+
+DAY_MARKERS = re.compile(r"per day|per-day|daily|\bTPD\b|\bRPD\b|PerDay|free-models-per-day", re.I)
+DOWN_MARKERS = (("docker_down", re.compile(r"Cannot connect to the Docker daemon|docker daemon is not running|Is the docker daemon running", re.I)),
+                ("ollama_down", re.compile(r"APIConnectionError|ConnectError|Connection refused|upstream_unreachable|11434", re.I)))
+
+
+def parse_reset(text: str, now: datetime.datetime | None = None) -> str:
+    """Reset time of a daily cap as an ISO string: 'try again in 1h2m3.5s' -> now + that; else next 00:00 UTC."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    m = re.search(r"try again in\s+(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?", text, re.I)
+    if m and any(m.groups()):
+        h, mi, sec = (float(x) if x else 0.0 for x in m.groups())
+        return (now + datetime.timedelta(hours=h, minutes=mi, seconds=sec)).isoformat(timespec="seconds")
+    nxt = (now + datetime.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return nxt.isoformat(timespec="seconds")
+
+
+def classify_down(text: str) -> str | None:
+    """'docker_down' / 'ollama_down' when an error text says the service is unreachable (spec 11.9)."""
+    for code, rx in DOWN_MARKERS:
+        if rx.search(text):
+            return code
+    return None
 
 
 def now() -> str:
@@ -80,6 +117,7 @@ class LoggedMeter(CallMeter):
     path: Path | None = None
     role: str = ""
     _h: dict = field(default_factory=dict)
+    conn_failed: bool = False     # the latest call failed to connect (Ollama or the proxy is down)
 
     def _w(self, **kw: Any) -> None:
         if self.path is None:
@@ -96,10 +134,12 @@ class LoggedMeter(CallMeter):
 
     def on_llm_end(self, response, *, run_id, **kwargs):  # noqa: ANN001
         super().on_llm_end(response, run_id=run_id, **kwargs)
+        self.conn_failed = False
         self._w(ev="end", h=self._h.pop(run_id, ""))
 
     def on_llm_error(self, error, *, run_id, **kwargs):  # noqa: ANN001
         super().on_llm_error(error, run_id=run_id, **kwargs)
+        self.conn_failed = type(error).__name__ in ("APIConnectionError", "ConnectError", "APITimeoutError")
         self._w(ev="error", h=self._h.pop(run_id, ""), err=type(error).__name__)
 
 
@@ -175,9 +215,14 @@ class CachingLLM:
 # ---------------------------------------------------------------- docker stack with a host-reachable proxy
 
 
+@dataclass
 class PublishedStack(Stack):
     """`Stack` plus a loopback-published proxy port, so host agents (Reader, Builder) reach the proxy
     (spec 6.4). `sandbox.py` belongs to W3, so the change lives here."""
+
+    internal_url: str = ""      # W9: the host's internal listener as the sidecar sees it (R4/R7 budget path)
+    internal_token: str = ""
+    provider: str = ""
 
     def old_proxy_log(self) -> list[dict]:
         out = docker("logs", self.proxy, check=False)
@@ -196,6 +241,9 @@ class PublishedStack(Stack):
         env = {"PEC_SECRET": self.secret, "SUBSTITUTE_SECRET": self.ref_secret, "UPSTREAM": self.upstream,
                "UPSTREAM_KEY": self.upstream_key, "ALLOWED_MODELS": ",".join(self.allowed_models),
                "GRADER_MODEL": self.grader_model}
+        if self.internal_url:
+            env |= {"INTERNAL_URL": self.internal_url, "INTERNAL_TOKEN": self.internal_token, "RUN_ID": self.run_id,
+                    "PROVIDER": self.provider}
         envargs = [x for k, v in env.items() for x in ("-e", f"{k}={v}")]
         from pec.sandbox import PROXY_IMAGE, PROXY_PY
         host_gw = ["--add-host", "host.docker.internal:host-gateway"] if self.linux else []
@@ -225,6 +273,7 @@ class RunCtx:
         self.meters: dict[str, LoggedMeter] = {}
         self.ref_image: str | None = None
         self.limit = int(config.get("limit") or 20)
+        self.internal: InternalServer | None = None
 
     # -- models
     def role(self, name: str) -> str:
@@ -246,8 +295,13 @@ class RunCtx:
     # -- docker
     def ensure_stack(self) -> PublishedStack:
         if self.stack is None:
+            # W9: R4 budget through the internal listener (own port, own token, Host allowlist). Docker Desktop
+            # forwards host.docker.internal to a service bound on host loopback (measured, docs/W9.md).
+            self.internal = InternalServer(self.db_path, secrets.token_hex(16), host=os.environ.get("PEC_INTERNAL_BIND", "127.0.0.1")).start()
             st = PublishedStack(run_id=self.run_id, allowed_models=self.allowed(), grader_model=self.bare(self.role("grader")),
-                                upstream=os.environ.get("PEC_UPSTREAM", "http://host.docker.internal:11434/v1"))
+                                upstream=os.environ.get("PEC_UPSTREAM", "http://host.docker.internal:11434/v1"),
+                                internal_url=f"http://host.docker.internal:{self.internal.port}", internal_token=self.internal.token,
+                                provider=self.provider())
             self.append_proxy_log(st.old_proxy_log())  # a worker killed earlier left its sidecar behind
             st.start()
             self.stack = st
@@ -271,11 +325,30 @@ class RunCtx:
                 "by_model": {m: sum(1 for r in fw if r.get("model") == m) for m in {r.get("model") for r in fw}},
                 "denied": sum(1 for r in rows if r.get("event") == "deny")}
 
+    def provider(self) -> str:
+        """One upstream per stack, so one provider for the budget (the Builder's)."""
+        return models.parse_model(self.role("builder"))[0]
+
+    def hard_stop(self) -> tuple[str, str] | None:
+        """Reasons that end the entry whatever the node was doing: R4 cap reached (spec 6.6, 11.9), a provider's daily
+        cap (batch waits for the reset), Ollama unreachable. Read from the guard log, the proxy log and the call meters."""
+        row = self.db.execute("SELECT reason FROM guard_log WHERE run_id=? AND rule_id='R4' AND decision='block' LIMIT 1",
+                              (self.run_id,)).fetchone()
+        if row:
+            return "cap_reached", row[0] or "cap reached"
+        rows = read_call_log(self.run_dir / "proxy.jsonl") + (self.stack.proxy_log() if self.stack else [])
+        for r in rows:
+            if r.get("event") == "forward" and r.get("status") == 429 and DAY_MARKERS.search(r.get("body") or ""):
+                return "daily_cap", f"{self.provider()}:{parse_reset(r['body'])}"
+        if any(m.conn_failed for m in self.meters.values()):
+            return "ollama_down", "the model server did not answer"
+        return None
+
     def chat(self, role: str, temperature: float = 0.0) -> Any:
         st = self.ensure_stack()
         meter = self.meters.setdefault(role, LoggedMeter(path=self.run_dir / "llm_calls.jsonl", role=role))
         return models.make_chat_model(self.role(role), proxy_url=st.host_url, secret=st.secret, meter=meter, timeout=600,
-                                      temperature=temperature)
+                                      temperature=temperature, role=role)
 
     def close(self, keep_stack: bool = False) -> None:
         if self.ref_image:
@@ -286,6 +359,9 @@ class RunCtx:
             self.append_proxy_log(self.stack.proxy_log())
             self.stack.stop()
             self.stack = None
+        if self.internal is not None:
+            self.internal.stop()
+            self.internal = None
         self.add_wall()
 
     def add_wall(self) -> None:
@@ -300,10 +376,10 @@ class RunCtx:
     def event(self, type_: str, **payload: Any) -> None:
         emit(self.db, self.run_id, type_, payload)  # type: ignore[arg-type]
 
-    def set_status(self, status: str, error: str | None = None) -> None:
+    def set_status(self, status: str, error: str | None = None, **extra: Any) -> None:
         with self.db:
             self.db.execute("UPDATE runs SET status=?, error=COALESCE(?, error) WHERE run_id=?", (status, error, self.run_id))
-        self.event("run_status", status=status)
+        self.event("run_status", status=status, **extra)
 
     def check_cancel(self) -> None:
         row = self.db.execute("SELECT status FROM runs WHERE run_id=?", (self.run_id,)).fetchone()
@@ -405,6 +481,11 @@ def execute(run_id: str, db_path: str) -> None:
     ctx = RunCtx(run_id, db_path, config)
     if ctx.db.execute("SELECT status FROM runs WHERE run_id=?", (run_id,)).fetchone()[0] == "cancelled":
         return
+    pending = ctx.db.execute("SELECT COUNT(*) FROM asks WHERE run_id=? AND status='pending'", (run_id,)).fetchone()[0]
+    if pending:  # resumed before the ask was answered: stay parked (spec 7.6)
+        ctx.set_status("waiting_for_approval")
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        return
     ctx.set_status("running")
     live = {r[0] for r in db.execute("SELECT run_id FROM runs WHERE status IN ('running','waiting_for_approval')")}
     try:
@@ -417,8 +498,14 @@ def execute(run_id: str, db_path: str) -> None:
             fresh = saver.get_tuple(cfg) is None
             g.invoke(graph.initial_state() if fresh else None, cfg)
         final, err = "done", None
+        jf = ctx.run_dir / "judge.json"
+        if jf.exists() and json.loads(jf.read_text()).get("reason_code") == "cap_reached":
+            final = "stopped_at_cap"  # spec 11.9: a cap stops the entry; the batch goes on
     except Cancelled:
         final, err = "cancelled", None
+    except WaitingForApproval as w:
+        ctx.event("ask", ask_id=w.ask_id, status="pending")
+        final, err = "waiting_for_approval", None
     except Exception:
         err = traceback.format_exc()
         (ctx.run_dir / "error.txt").write_text(err)
@@ -426,7 +513,16 @@ def execute(run_id: str, db_path: str) -> None:
     finally:
         ctx.close()  # before the status, so a reader of 'done' sees the final wall time and proxy log
         fcntl.flock(lock, fcntl.LOCK_UN)
-    ctx.set_status(final, err[-1500:] if err else None)
+    jf = ctx.run_dir / "judge.json"
+    outcome = {}
+    if final in ("done", "stopped_at_cap") and jf.exists():  # the Coverage page reads covered / reason from this event
+        jd = json.loads(jf.read_text())
+        outcome = {"covered": bool(jd.get("covered")), "reason": jd.get("failing_step") or jd.get("reason_code")}
+    ctx.set_status(final, err[-1500:] if err else None, **outcome)
+    if final == "waiting_for_approval":  # answered while this worker was still shutting down: nobody else would resume
+        left = db.execute("SELECT COUNT(*) FROM asks WHERE run_id=? AND status='pending'", (run_id,)).fetchone()[0]
+        if not left:
+            resume(run_id, db_path)
 
 
 def result_for(run_id: str, db_path: str) -> EntryResult:
@@ -442,8 +538,12 @@ def result_for(run_id: str, db_path: str) -> EntryResult:
     calls.run_dir, calls.stack = run_dir, None
     n = RunCtx.proxy_counts(calls)["calls"]
     reason = j.get("reason_code")
+    if reason == "daily_cap":
+        reason = f"daily_cap:{j.get('detail', '')}"  # daily_cap:<provider>:<reset ISO>, what `pec batch` parses
     if status == "failed" and not reason:
-        reason = "internal_error"
+        err = (run_dir / "error.txt").read_text() if (run_dir / "error.txt").exists() else ""
+        reason = classify_down(err) if "Docker daemon" in err or "APIConnectionError" in err or "ConnectError" in err else None
+        reason = reason or "internal_error"
     return EntryResult(entry=entry or "", run_id=run_id, category=cat, status=status, covered=bool(j.get("covered")),  # type: ignore[typeddict-item]
                        parity=j.get("parity", "not_run"), reason=reason, calls=n, seconds=wall)
 
@@ -474,7 +574,8 @@ def cancel(run_id: str, db_path: str) -> None:
 def resume(run_id: str, db_path: str) -> int:
     db = store.connect(db_path)
     with db:
-        db.execute("UPDATE runs SET status='queued' WHERE run_id=? AND status IN ('interrupted','running','failed','queued')", (run_id,))
+        db.execute("UPDATE runs SET status='queued' WHERE run_id=? AND status IN "
+                   "('interrupted','running','failed','queued','waiting_for_approval','stopped_at_cap')", (run_id,))
     return spawn_worker(db_path, run_id)
 
 
@@ -489,6 +590,26 @@ def mark_interrupted(db_path: str) -> list[str]:
             emit(db, rid, "run_status", {"status": "interrupted"})
             out.append(rid)
     return out
+
+
+def api_hooks(db_path: str) -> dict:
+    """What `pec serve` passes to `api.create_app` so the API drives this engine (W9): a started run, a resume,
+    a cancel and an ask answer all reach the worker. The API has already written the `asks` / `runs` rows."""
+    def on_resume(run_id: str) -> None:
+        resume(run_id, db_path)
+
+    def on_cancel(run_id: str) -> None:
+        cancel(run_id, db_path)
+
+    def on_answer(run_id: str, ask_id: str, decision: str, edited: dict | None) -> None:
+        db = store.connect(db_path)
+        status = db.execute("SELECT status FROM runs WHERE run_id=?", (run_id,)).fetchone()[0]
+        left = db.execute("SELECT COUNT(*) FROM asks WHERE run_id=? AND status='pending'", (run_id,)).fetchone()[0]
+        if status == "waiting_for_approval" and not left:
+            resume(run_id, db_path)
+
+    mark_interrupted(db_path)
+    return {"start_run": start_run, "on_resume": on_resume, "on_cancel": on_cancel, "on_answer": on_answer}
 
 
 def main(argv: list[str] | None = None) -> int:
